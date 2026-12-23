@@ -22,15 +22,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
-import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.HeroBannerHeader
 import com.ajedrezrpg.shared.design.LocalSpacing
+import com.ajedrezrpg.shared.design.MedievalColors
+import com.ajedrezrpg.shared.design.MedievalHexButton
 import com.ajedrezrpg.shared.design.OrderEmblemGlyph
-import com.ajedrezrpg.shared.design.ScreenTopBar
-import com.ajedrezrpg.shared.design.SectionHeader
+import com.ajedrezrpg.shared.design.OrnamentalDivider
+import com.ajedrezrpg.shared.design.RibbonHeader
 import com.ajedrezrpg.shared.design.SoldierPortrait
 import com.ajedrezrpg.shared.design.StatusPill
 import com.ajedrezrpg.shared.domain.army.ArmorStyle
@@ -64,65 +69,92 @@ fun MatchSetupScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.md)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScreenTopBar(
-            title = "Jugar",
-            subtitle = "Primer encuentro · ${kingdom.name}",
-            onBack = onBack
+        HeroBannerHeader(
+            order = kingdom.order,
+            onBack = onBack,
+            bannerHeight = 148.dp
         )
 
-        if (onNearby != null) {
-            AjedrezPrimaryButton("Buscar rivales · Bluetooth o Wi-Fi LAN", onNearby, Modifier.fillMaxWidth())
-        }
-
-        if (activeMatch != null) {
-            ActiveMatchCard(
-                kingdom = kingdom,
-                match = activeMatch,
-                position = activePosition,
-                outcome = activeOutcome,
-                onContinue = onContinueActive
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = "Jugar partida",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 28.sp
+                ),
+                color = MedievalColors.Cream,
+                textAlign = TextAlign.Center
             )
-        }
+            Text(
+                text = "${kingdom.name} · ${kingdom.order.displayName}",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Subtext,
+                textAlign = TextAlign.Center
+            )
 
-        SectionHeader(
-            title = "Elegir escenario",
-            subtitle = "Dos partidas offline contra el rival inicial; cada jugada se guarda al confirmarse."
-        )
+            OrnamentalDivider()
 
-        MatchScenario.entries.forEach { scenario ->
-            ScenarioCard(
-                scenario = scenario,
-                kingdom = kingdom,
-                isActiveScenario = activeMatch?.scenario == scenario && activeIsOngoing,
-                onStart = {
-                    if (activeIsOngoing) {
-                        scenarioToConfirm = scenario
-                    } else {
-                        onStartScenario(scenario)
+            if (onNearby != null) {
+                MedievalHexButton(
+                    text = "Duelo cercano (LAN / BT)",
+                    leadingGlyph = "⚔",
+                    onClick = onNearby
+                )
+            }
+
+            if (activeMatch != null) {
+                ActiveMatchCard(
+                    kingdom = kingdom,
+                    match = activeMatch,
+                    position = activePosition,
+                    outcome = activeOutcome,
+                    onContinue = onContinueActive
+                )
+            }
+
+            RibbonHeader(title = "Escenarios")
+
+            MatchScenario.entries.forEach { scenario ->
+                ScenarioCard(
+                    scenario = scenario,
+                    kingdom = kingdom,
+                    isActiveScenario = activeMatch?.scenario == scenario && activeIsOngoing,
+                    onStart = {
+                        if (activeIsOngoing) {
+                            scenarioToConfirm = scenario
+                        } else {
+                            onStartScenario(scenario)
+                        }
                     }
-                }
-            )
-        }
+                )
+            }
 
-        AjedrezCard {
-            Text(
-                text = "Guardado y reanudación",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "La partida activa guarda posición, historial, identidades y revisión. Si cierras " +
-                    "la aplicación durante el turno rival, al reabrir se calculará una sola respuesta " +
-                    "para esa misma revisión.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            AjedrezCard {
+                Text(
+                    text = "Guardado automático",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    color = MedievalColors.Cream
+                )
+                Text(
+                    text = "Cada jugada guarda posición, historial, identidades y revisión. Si cierras la app en turno rival, al volver se reanuda esa misma jugada.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MedievalColors.Subtext
+                )
+            }
+            Spacer(Modifier.height(spacing.md))
         }
-        Spacer(Modifier.height(spacing.sm))
     }
 
     val pending = scenarioToConfirm
@@ -188,17 +220,17 @@ private fun ActiveMatchCard(
                 Text(
                     text = "Partida en curso",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MedievalColors.Gold
                 )
                 Text(
                     text = match.scenario.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    color = MedievalColors.Cream
                 )
                 Text(
                     text = turnSummary,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MedievalColors.Subtext
                 )
             }
         }
@@ -246,21 +278,17 @@ private fun ScenarioCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = scenario.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    color = MedievalColors.Cream
                 )
                 Text(
                     text = scenario.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MedievalColors.Subtext
                 )
             }
             StatusPill(
-                text = if (scenario.variant == GameVariant.CLASSIC) {
-                    "Jaque mate"
-                } else {
-                    "Sin rey rival"
-                },
+                text = if (scenario.variant == GameVariant.CLASSIC) "Jaque mate" else "Sin rey rival",
                 highlighted = isActiveScenario
             )
         }
@@ -280,18 +308,16 @@ private fun ScenarioCard(
                 Text(
                     text = "${kingdom.order.shortName} vs ${enemyOrder.shortName}",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MedievalColors.Cream
                 )
                 Text(
                     text = if (scenario == MatchScenario.QUEEN_WITHOUT_CROWN) {
-                        "Objetivo: capturar a Isolde (d8) y a sus dos caballeros (b8 y g8). " +
-                            "Tu rey sigue siendo obligatorio."
+                        "Objetivo: capturar a Isolde (d8) y a sus dos caballeros (b8 y g8)."
                     } else {
-                        "Objetivo: jaque mate con la formación clásica completa. " +
-                            "El rival elige jugadas legales con criterio material simple."
+                        "Objetivo: jaque mate con la formación clásica completa."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MedievalColors.Subtext
                 )
             }
             SoldierPortrait(
@@ -302,18 +328,12 @@ private fun ScenarioCard(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-        ) {
-            AjedrezPrimaryButton(
-                text = if (isActiveScenario) "Reiniciar escenario" else "Empezar partida",
-                onClick = onStart,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("start_match_${scenario.id}")
-            )
-        }
+        AjedrezPrimaryButton(
+            text = if (isActiveScenario) "Reiniciar escenario" else "Empezar partida",
+            onClick = onStart,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("start_match_${scenario.id}")
+        )
     }
 }

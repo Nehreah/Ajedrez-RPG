@@ -61,6 +61,9 @@ import com.ajedrezrpg.shared.domain.chess.Move
 import com.ajedrezrpg.shared.domain.chess.Position
 import com.ajedrezrpg.shared.domain.chess.Side
 import com.ajedrezrpg.shared.domain.chess.Square
+import com.ajedrezrpg.shared.ui.board.BoardNotice
+import com.ajedrezrpg.shared.ui.board.BoardNoticeBanner
+import com.ajedrezrpg.shared.ui.board.BoardTapResult
 import com.ajedrezrpg.shared.ui.board.CoordinatePicker
 import com.ajedrezrpg.shared.ui.board.MatchBoardGrid
 import com.ajedrezrpg.shared.ui.board.PieceInfoCard
@@ -69,6 +72,8 @@ import com.ajedrezrpg.shared.ui.board.capturedCount
 import com.ajedrezrpg.shared.ui.board.checkedKingSquare
 import com.ajedrezrpg.shared.ui.board.describeOutcome
 import com.ajedrezrpg.shared.ui.board.drawClaimLabel
+import com.ajedrezrpg.shared.ui.board.explainBoardSelection
+import com.ajedrezrpg.shared.ui.board.handleBoardSquareTap
 import com.ajedrezrpg.shared.ui.board.lastMoveDescription
 import com.ajedrezrpg.shared.ui.board.lastMoveWasCapture
 
@@ -117,12 +122,20 @@ fun CampaignBoardScreen(
     var destinationFile by rememberSaveable { mutableStateOf("e") }
     var destinationRank by rememberSaveable { mutableStateOf("4") }
     var coordinateFeedback by rememberSaveable { mutableStateOf<String?>(null) }
+    var tapFeedbackMessage by rememberSaveable(campaign.campaignId, battle.matchId) {
+        mutableStateOf<String?>(null)
+    }
+    var tapFeedbackWarning by rememberSaveable(campaign.campaignId, battle.matchId) {
+        mutableStateOf(false)
+    }
 
     LaunchedEffect(battle.matchId, battle.revision, campaign.resolution) {
         selectedSquareText = null
         promotionFromText = null
         promotionToText = null
         coordinateFeedback = null
+        tapFeedbackMessage = null
+        tapFeedbackWarning = false
     }
 
     val selectedSquare = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
@@ -139,32 +152,44 @@ fun CampaignBoardScreen(
     val lastMoveCapture = lastMoveWasCapture(battle)
 
     fun chooseSquare(square: Square) {
-        val tappedPiece = position.board[square]
         val currentSelection = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
-        if (currentSelection == null) {
-            if (tappedPiece != null) selectedSquareText = square.algebraic
-            return
-        }
-        if (currentSelection == square) {
-            selectedSquareText = null
-            return
-        }
-        if (canInteract && position.board[currentSelection]?.side == Side.WHITE) {
-            val candidates = ChessRules.legalMovesFrom(position, currentSelection)
-                .filter { it.to == square }
-            if (candidates.isNotEmpty()) {
-                if (candidates.any { it.promotion != null }) {
-                    promotionFromText = currentSelection.algebraic
-                    promotionToText = square.algebraic
-                } else {
-                    onPlayerMove(candidates.first())
-                    selectedSquareText = null
-                }
-                return
+        when (val result = handleBoardSquareTap(
+            position = position,
+            outcome = outcome,
+            currentSelection = currentSelection,
+            tappedSquare = square,
+            canInteract = canInteract,
+            aiThinking = aiThinking
+        )) {
+            is BoardTapResult.Select -> {
+                selectedSquareText = result.square?.algebraic
+                tapFeedbackMessage = result.notice?.message
+                tapFeedbackWarning = result.notice?.isWarning == true
+            }
+            is BoardTapResult.ExecuteMove -> {
+                onPlayerMove(result.move)
+                selectedSquareText = null
+                tapFeedbackMessage = null
+                tapFeedbackWarning = false
+            }
+            is BoardTapResult.RequestPromotion -> {
+                promotionFromText = result.from.algebraic
+                promotionToText = result.to.algebraic
+                tapFeedbackMessage = null
+                tapFeedbackWarning = false
             }
         }
-        selectedSquareText = if (tappedPiece != null) square.algebraic else null
     }
+
+    val activeNotice: BoardNotice? = tapFeedbackMessage?.let {
+        BoardNotice(it, tapFeedbackWarning)
+    } ?: explainBoardSelection(
+        position = position,
+        outcome = outcome,
+        selectedSquare = selectedSquare,
+        canInteract = canInteract,
+        aiThinking = aiThinking
+    )
 
     fun applyCoordinateMove() {
         val origin = Square.tryFromAlgebraic(originFile + originRank)
@@ -459,6 +484,10 @@ fun CampaignBoardScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MedievalColors.Subtext
                     )
+                }
+
+                if (activeNotice != null) {
+                    BoardNoticeBanner(notice = activeNotice)
                 }
 
                 if (campaign.resolution != null || outcome !is GameOutcome.Ongoing || errorMessage != null || aiThinking) {

@@ -3,12 +3,17 @@ package com.ajedrezrpg.shared.ui.board
 import com.ajedrezrpg.shared.domain.army.ArmorStyle
 import com.ajedrezrpg.shared.domain.army.KingdomProfile
 import com.ajedrezrpg.shared.domain.army.SoldierSpriteSpec
+import com.ajedrezrpg.shared.domain.chess.ChessAttacks
+import com.ajedrezrpg.shared.domain.chess.ChessMoveGenerator
 import com.ajedrezrpg.shared.domain.chess.ChessPiece
+import com.ajedrezrpg.shared.domain.chess.ChessRules
 import com.ajedrezrpg.shared.domain.chess.DrawClaim
 import com.ajedrezrpg.shared.domain.chess.DrawReason
 import com.ajedrezrpg.shared.domain.chess.GameOutcome
 import com.ajedrezrpg.shared.domain.chess.MatchFactory
 import com.ajedrezrpg.shared.domain.chess.MatchState
+import com.ajedrezrpg.shared.domain.chess.Move
+import com.ajedrezrpg.shared.domain.chess.PieceKind
 import com.ajedrezrpg.shared.domain.chess.Position
 import com.ajedrezrpg.shared.domain.chess.Side
 import com.ajedrezrpg.shared.domain.chess.Square
@@ -187,3 +192,250 @@ fun capturedCount(match: MatchState, side: Side): Int =
 
 fun lastMoveWasCapture(match: MatchState): Boolean =
     match.moveHistory.lastOrNull()?.capturedPieceId != null
+
+data class BoardNotice(
+    val message: String,
+    val isWarning: Boolean = false
+)
+
+/**
+ * Explica qué ocurre al seleccionar una casilla del tablero (pieza rival, pieza bloqueada o
+ * clavada, rey en jaque o disponibilidad de enroque).
+ */
+fun explainBoardSelection(
+    position: Position,
+    outcome: GameOutcome,
+    selectedSquare: Square?,
+    canInteract: Boolean,
+    aiThinking: Boolean
+): BoardNotice? {
+    if (aiThinking) {
+        return BoardNotice("El rival está calculando su jugada. Espera un momento.")
+    }
+    if (outcome !is GameOutcome.Ongoing) {
+        return BoardNotice("La partida ha terminado.")
+    }
+    val inCheck = outcome.inCheck && position.sideToMove == Side.WHITE
+    if (selectedSquare == null) {
+        return if (inCheck) {
+            BoardNotice("¡Jaque a tu rey! Solo puedes hacer jugadas que lo protejan.", isWarning = true)
+        } else {
+            null
+        }
+    }
+    val piece = position.board[selectedSquare] ?: return null
+    if (piece.side == Side.BLACK) {
+        return BoardNotice(
+            "Pieza rival (${piece.kind.spanishName} en ${selectedSquare.algebraic}). Toca una pieza tuya para mover.",
+            isWarning = false
+        )
+    }
+    if (!canInteract) {
+        return BoardNotice("No es tu turno.", isWarning = true)
+    }
+    val legalMoves = ChessRules.legalMovesFrom(position, selectedSquare)
+    if (legalMoves.isEmpty()) {
+        val pseudoMoves = ChessMoveGenerator.pseudoLegalMovesFrom(position, selectedSquare)
+        val reason = when {
+            inCheck -> "${piece.kind.spanishName} en ${selectedSquare.algebraic} no puede proteger al rey del jaque."
+            pseudoMoves.isNotEmpty() -> "${piece.kind.spanishName} en ${selectedSquare.algebraic} está clavada: moverla dejaría a tu rey en jaque."
+            else -> "${piece.kind.spanishName} en ${selectedSquare.algebraic} está bloqueada y no tiene casillas legales."
+        }
+        return BoardNotice(reason, isWarning = true)
+    }
+    val castlingMoves = legalMoves.filter { it.isCastling }
+    if (castlingMoves.isNotEmpty()) {
+        val targets = castlingMoves.joinToString(" o ") { move ->
+            if (move.to.file == 6) "${move.to.algebraic} (enroque corto)" else "${move.to.algebraic} (enroque largo)"
+        }
+        return BoardNotice("Enroque disponible: toca $targets.", isWarning = false)
+    }
+    return null
+}
+
+/**
+ * Explica por qué una jugada intentada desde [from] hacia [to] no puede realizarse.
+ */
+fun explainIllegalBoardMove(
+    position: Position,
+    outcome: GameOutcome,
+    from: Square,
+    to: Square,
+    canInteract: Boolean,
+    aiThinking: Boolean
+): BoardNotice {
+    if (aiThinking) {
+        return BoardNotice("Espera a que el rival termine su jugada.", isWarning = true)
+    }
+    if (outcome !is GameOutcome.Ongoing) {
+        return BoardNotice("La partida ya ha terminado.", isWarning = true)
+    }
+    if (!canInteract || position.sideToMove != Side.WHITE) {
+        return BoardNotice("No es tu turno.", isWarning = true)
+    }
+    val piece = position.board[from]
+        ?: return BoardNotice("No hay ninguna pieza en ${from.algebraic}.", isWarning = true)
+    if (piece.side != Side.WHITE) {
+        return BoardNotice("No puedes mover piezas del rival.", isWarning = true)
+    }
+
+    if (piece.kind == PieceKind.KING && from.rank == 0 && from.file == 4 &&
+        (to == Square(6, 0) || to == Square(2, 0) || to == Square(7, 0) || to == Square(0, 0))
+    ) {
+        val isKingSide = to.file >= 6
+        val hasRight = if (isKingSide) {
+            position.castlingRights.canCastleKingSide(Side.WHITE)
+        } else {
+            position.castlingRights.canCastleQueenSide(Side.WHITE)
+        }
+        if (!hasRight) {
+            return BoardNotice("No puedes enrocar: el rey o esa torre ya se movieron.", isWarning = true)
+        }
+        if (ChessMoveGenerator.isInCheck(position.board, Side.WHITE)) {
+            return BoardNotice("No puedes enrocar mientras tu rey está en jaque.", isWarning = true)
+        }
+        val betweenFiles = if (isKingSide) listOf(5, 6) else listOf(1, 2, 3)
+        if (betweenFiles.any { !position.board.isEmpty(Square(it, 0)) }) {
+            return BoardNotice("No puedes enrocar: hay piezas entre el rey y la torre.", isWarning = true)
+        }
+        val passingSquare = Square(if (isKingSide) 5 else 3, 0)
+        if (ChessAttacks.isSquareAttackedBy(position.board, passingSquare, Side.BLACK)) {
+            return BoardNotice("No puedes enrocar: el rey pasaría por ${passingSquare.algebraic}, que está atacada.", isWarning = true)
+        }
+        val targetSquare = Square(if (isKingSide) 6 else 2, 0)
+        if (ChessAttacks.isSquareAttackedBy(position.board, targetSquare, Side.BLACK)) {
+            return BoardNotice("No puedes enrocar: ${targetSquare.algebraic} está atacada.", isWarning = true)
+        }
+    }
+
+    val pseudoTargets = ChessMoveGenerator.pseudoLegalMovesFrom(position, from).map { it.to }.toSet()
+    if (to in pseudoTargets) {
+        val inCheck = outcome is GameOutcome.Ongoing && outcome.inCheck
+        return BoardNotice(
+            if (inCheck) "Movimiento inválido: tu rey seguiría en jaque."
+            else "Movimiento inválido: dejaría a tu rey en jaque.",
+            isWarning = true
+        )
+    }
+
+    return BoardNotice(
+        "${piece.kind.spanishName} en ${from.algebraic} no puede moverse a ${to.algebraic}.",
+        isWarning = true
+    )
+}
+
+sealed interface BoardTapResult {
+    data class Select(val square: Square?, val notice: BoardNotice? = null) : BoardTapResult
+    data class ExecuteMove(val move: Move) : BoardTapResult
+    data class RequestPromotion(val from: Square, val to: Square) : BoardTapResult
+}
+
+/**
+ * Resuelve un toque en [square] devolviendo selección, movimiento (incluido enroque
+ * al tocar rey→destino o rey→torre), promoción o aviso explicativo.
+ */
+fun handleBoardSquareTap(
+    position: Position,
+    outcome: GameOutcome,
+    currentSelection: Square?,
+    tappedSquare: Square,
+    canInteract: Boolean,
+    aiThinking: Boolean
+): BoardTapResult {
+    val tappedPiece = position.board[tappedSquare]
+    if (currentSelection == null) {
+        return if (tappedPiece != null) {
+            BoardTapResult.Select(tappedSquare)
+        } else {
+            val notice = if (aiThinking) {
+                BoardNotice("El rival está calculando su jugada. Espera un momento.")
+            } else if (outcome !is GameOutcome.Ongoing) {
+                BoardNotice("La partida ha terminado.")
+            } else {
+                BoardNotice("Casilla ${tappedSquare.algebraic} vacía. Toca una de tus piezas para mover.")
+            }
+            BoardTapResult.Select(null, notice)
+        }
+    }
+
+    if (currentSelection == tappedSquare) {
+        return BoardTapResult.Select(null)
+    }
+
+    val selectedPiece = position.board[currentSelection]
+    if (selectedPiece?.side == Side.WHITE) {
+        if (!canInteract) {
+            val notice = explainIllegalBoardMove(
+                position = position,
+                outcome = outcome,
+                from = currentSelection,
+                to = tappedSquare,
+                canInteract = canInteract,
+                aiThinking = aiThinking
+            )
+            return if (tappedPiece != null) {
+                BoardTapResult.Select(tappedSquare, notice)
+            } else {
+                BoardTapResult.Select(currentSelection, notice)
+            }
+        }
+
+        val legalMoves = ChessRules.legalMovesFrom(position, currentSelection)
+        val candidates = legalMoves.filter { it.to == tappedSquare }
+        if (candidates.isNotEmpty()) {
+            return if (candidates.any { it.promotion != null }) {
+                BoardTapResult.RequestPromotion(currentSelection, tappedSquare)
+            } else {
+                BoardTapResult.ExecuteMove(candidates.first())
+            }
+        }
+
+        // Atajo intuitivo de enroque: tocar rey (e1) y luego la torre (h1 o a1)
+        if (selectedPiece.kind == PieceKind.KING &&
+            currentSelection == Square(4, 0) &&
+            tappedPiece?.side == Side.WHITE &&
+            tappedPiece.kind == PieceKind.ROOK &&
+            (tappedSquare == Square(7, 0) || tappedSquare == Square(0, 0))
+        ) {
+            val castleTargetFile = if (tappedSquare.file == 7) 6 else 2
+            val castleMove = legalMoves.firstOrNull {
+                it.isCastling && it.to == Square(castleTargetFile, 0)
+            }
+            if (castleMove != null) {
+                return BoardTapResult.ExecuteMove(castleMove)
+            }
+            val castleNotice = explainIllegalBoardMove(
+                position = position,
+                outcome = outcome,
+                from = currentSelection,
+                to = tappedSquare,
+                canInteract = canInteract,
+                aiThinking = aiThinking
+            )
+            return BoardTapResult.Select(tappedSquare, castleNotice)
+        }
+
+        if (tappedPiece?.side == Side.WHITE) {
+            return BoardTapResult.Select(tappedSquare)
+        }
+
+        val notice = explainIllegalBoardMove(
+            position = position,
+            outcome = outcome,
+            from = currentSelection,
+            to = tappedSquare,
+            canInteract = canInteract,
+            aiThinking = aiThinking
+        )
+        return BoardTapResult.Select(currentSelection, notice)
+    }
+
+    return if (tappedPiece != null) {
+        BoardTapResult.Select(tappedSquare)
+    } else {
+        BoardTapResult.Select(
+            null,
+            BoardNotice("Casilla ${tappedSquare.algebraic} vacía. Toca una pieza de tu ejército.")
+        )
+    }
+}

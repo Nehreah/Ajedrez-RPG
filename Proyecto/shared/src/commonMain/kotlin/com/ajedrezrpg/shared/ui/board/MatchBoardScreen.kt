@@ -55,17 +55,24 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.HorizontalDivider
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
 import com.ajedrezrpg.shared.design.BoardPalette
+import com.ajedrezrpg.shared.design.BottomSelectionBar
 import com.ajedrezrpg.shared.design.LocalHighContrast
 import com.ajedrezrpg.shared.design.LocalReducedMotion
 import com.ajedrezrpg.shared.design.LocalSoundController
 import com.ajedrezrpg.shared.design.LocalSpacing
+import com.ajedrezrpg.shared.design.MedievalColors
+import com.ajedrezrpg.shared.design.OrnamentalDivider
 import com.ajedrezrpg.shared.design.PixelSprite
 import com.ajedrezrpg.shared.design.ScreenTopBar
 import com.ajedrezrpg.shared.design.SectionHeader
@@ -110,17 +117,23 @@ fun MatchBoardScreen(
     var promotionFromText by rememberSaveable(match.matchId) { mutableStateOf<String?>(null) }
     var promotionToText by rememberSaveable(match.matchId) { mutableStateOf<String?>(null) }
     var showCoordinates by rememberSaveable { mutableStateOf(false) }
+    var showJournal by rememberSaveable { mutableStateOf(false) }
+    var showMoreMenu by rememberSaveable { mutableStateOf(false) }
     var originFile by rememberSaveable { mutableStateOf("e") }
     var originRank by rememberSaveable { mutableStateOf("2") }
     var destinationFile by rememberSaveable { mutableStateOf("e") }
     var destinationRank by rememberSaveable { mutableStateOf("4") }
     var coordinateFeedback by rememberSaveable { mutableStateOf<String?>(null) }
+    var tapFeedbackMessage by rememberSaveable(match.matchId) { mutableStateOf<String?>(null) }
+    var tapFeedbackWarning by rememberSaveable(match.matchId) { mutableStateOf(false) }
 
     LaunchedEffect(match.matchId, match.revision, match.claimedDrawReason) {
         selectedSquareText = null
         promotionFromText = null
         promotionToText = null
         coordinateFeedback = null
+        tapFeedbackMessage = null
+        tapFeedbackWarning = false
         if (match.revision > 0L) {
             val effect = when {
                 outcome is GameOutcome.Checkmate || outcome is GameOutcome.VariantVictory -> SoundEffect.VICTORY
@@ -147,32 +160,44 @@ fun MatchBoardScreen(
     val lastMoveCapture = lastMoveWasCapture(match)
 
     fun chooseSquare(square: Square) {
-        val tappedPiece = position.board[square]
         val currentSelection = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
-        if (currentSelection == null) {
-            if (tappedPiece != null) selectedSquareText = square.algebraic
-            return
-        }
-        if (currentSelection == square) {
-            selectedSquareText = null
-            return
-        }
-        if (canInteract && position.board[currentSelection]?.side == Side.WHITE) {
-            val candidates = ChessRules.legalMovesFrom(position, currentSelection)
-                .filter { it.to == square }
-            if (candidates.isNotEmpty()) {
-                if (candidates.any { it.promotion != null }) {
-                    promotionFromText = currentSelection.algebraic
-                    promotionToText = square.algebraic
-                } else {
-                    onPlayerMove(candidates.first())
-                    selectedSquareText = null
-                }
-                return
+        when (val result = handleBoardSquareTap(
+            position = position,
+            outcome = outcome,
+            currentSelection = currentSelection,
+            tappedSquare = square,
+            canInteract = canInteract,
+            aiThinking = aiThinking
+        )) {
+            is BoardTapResult.Select -> {
+                selectedSquareText = result.square?.algebraic
+                tapFeedbackMessage = result.notice?.message
+                tapFeedbackWarning = result.notice?.isWarning == true
+            }
+            is BoardTapResult.ExecuteMove -> {
+                onPlayerMove(result.move)
+                selectedSquareText = null
+                tapFeedbackMessage = null
+                tapFeedbackWarning = false
+            }
+            is BoardTapResult.RequestPromotion -> {
+                promotionFromText = result.from.algebraic
+                promotionToText = result.to.algebraic
+                tapFeedbackMessage = null
+                tapFeedbackWarning = false
             }
         }
-        selectedSquareText = if (tappedPiece != null) square.algebraic else null
     }
+
+    val activeNotice: BoardNotice? = tapFeedbackMessage?.let {
+        BoardNotice(it, tapFeedbackWarning)
+    } ?: explainBoardSelection(
+        position = position,
+        outcome = outcome,
+        selectedSquare = selectedSquare,
+        canInteract = canInteract,
+        aiThinking = aiThinking
+    )
 
     fun applyCoordinateMove() {
         val origin = Square.tryFromAlgebraic(originFile + originRank)
@@ -310,18 +335,70 @@ fun MatchBoardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.md, vertical = spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                .padding(horizontal = spacing.md, vertical = spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            ScreenTopBar(
-                title = match.scenario.title,
-                subtitle = match.scenario.subtitle,
-                onBack = onBack,
-                actionLabel = if (match.boardFlipped) "Vista propia" else "Girar tablero",
-                onAction = onToggleFlip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(role = Role.Button, onClick = onBack)
+                        .testTag("nav_back"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹", color = MedievalColors.Cream, fontSize = 28.sp)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "ENCUENTRO LOCAL",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
+                        color = MedievalColors.Gold
+                    )
+                    Text(
+                        text = match.scenario.title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 22.sp
+                        ),
+                        color = MedievalColors.Cream,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(role = Role.Button) { showMoreMenu = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("•••", color = MedievalColors.Cream, fontSize = 16.sp)
+                }
+            }
+
+            OrnamentalDivider()
+
+            Text(
+                text = "⚔  ${match.scenario.subtitle}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Subtext,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
 
             if (isWide) {
+                if (activeNotice != null) {
+                    BoardNoticeBanner(notice = activeNotice)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.md),
@@ -356,10 +433,177 @@ fun MatchBoardScreen(
                     checkSquare = checkSquare,
                     onSquareClick = ::chooseSquare
                 )
-                sideContent()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val turnText = when {
+                        aiThinking -> "Pensando jugada rival…"
+                        outcome !is GameOutcome.Ongoing -> describeOutcome(outcome)?.headline ?: "Partida terminada"
+                        position.sideToMove == Side.WHITE -> "Tu turno"
+                        else -> "Turno rival"
+                    }
+                    Text(
+                        text = "●  $turnText",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = if (canInteract) Color(0xFF8DB37B) else MedievalColors.Gold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${match.moveHistory.size} jugadas",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MedievalColors.Subtext
+                    )
+                }
+
+                if (activeNotice != null) {
+                    BoardNoticeBanner(notice = activeNotice)
+                }
+
+                if (outcome !is GameOutcome.Ongoing || errorMessage != null || aiThinking ||
+                    (outcome is GameOutcome.Ongoing && canInteract && outcome.claimableDraws.isNotEmpty())
+                ) {
+                    MatchStatusCard(
+                        match = match,
+                        position = position,
+                        outcome = outcome,
+                        aiThinking = aiThinking,
+                        reducedMotion = reducedMotion,
+                        canInteract = canInteract,
+                        errorMessage = errorMessage,
+                        onClaimDraw = onClaimDraw,
+                        onRetryAi = onRetryAi
+                    )
+                }
+
+                val selectedSoldier = selectedPiece?.takeIf { it.side == Side.WHITE }
+                    ?.let { kingdom.soldierById(it.id.value) }
+                if (selectedSoldier != null && selectedSquare != null) {
+                    BottomSelectionBar(
+                        soldier = selectedSoldier,
+                        order = kingdom.order,
+                        squareLabel = selectedSquare.algebraic,
+                        actionLabel = "Ver ficha →",
+                        onClick = { onOpenSoldierDetail(selectedSoldier.id) }
+                    )
+                } else {
+                    PieceInfoCard(
+                        kingdom = kingdom,
+                        selectedSquare = selectedSquare,
+                        selectedPiece = selectedPiece,
+                        onOpenSoldierDetail = onOpenSoldierDetail,
+                        onClearSelection = {
+                            selectedSquareText = null
+                            promotionFromText = null
+                            promotionToText = null
+                        }
+                    )
+                }
+
+                HorizontalDivider(color = MedievalColors.GoldMuted.copy(alpha = 0.45f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MatchFooterAction(
+                        glyph = "📖",
+                        label = "Registro",
+                        active = showJournal,
+                        onClick = { showJournal = !showJournal }
+                    )
+                    Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+                    MatchFooterAction(
+                        glyph = "⌖",
+                        label = "Coordenadas",
+                        active = showCoordinates,
+                        onClick = { showCoordinates = !showCoordinates },
+                        modifier = Modifier.testTag("toggle_coordinate_picker")
+                    )
+                    Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+                    MatchFooterAction(
+                        glyph = "↻",
+                        label = "Girar",
+                        active = match.boardFlipped,
+                        onClick = onToggleFlip,
+                        modifier = Modifier.testTag("flip_board")
+                    )
+                }
+
+                if (showCoordinates) {
+                    CoordinatePicker(
+                        originFile = originFile,
+                        originRank = originRank,
+                        destinationFile = destinationFile,
+                        destinationRank = destinationRank,
+                        canInteract = canInteract,
+                        feedback = coordinateFeedback,
+                        onOriginFile = { originFile = it },
+                        onOriginRank = { originRank = it },
+                        onDestinationFile = { destinationFile = it },
+                        onDestinationRank = { destinationRank = it },
+                        onApply = ::applyCoordinateMove
+                    )
+                }
+
+                if (showJournal) {
+                    AjedrezCard {
+                        Text(
+                            text = "Registro de la partida",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lastMoveDescription(match, kingdom) ?: "Aún no hay jugadas registradas.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag("last_move_text")
+                        )
+                        Text(
+                            text = "Jugadas: ${match.moveHistory.size} · Capturas propias: " +
+                                "${capturedCount(match, Side.WHITE)} · Capturas rivales: " +
+                                "${capturedCount(match, Side.BLACK)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(spacing.sm))
         }
+    }
+
+    if (showMoreMenu) {
+        AlertDialog(
+            onDismissRequest = { showMoreMenu = false },
+            title = { Text("Opciones de partida") },
+            text = {
+                Text(
+                    text = lastMoveDescription(match, kingdom) ?: "Aún no hay jugadas registradas.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showMoreMenu = false }) {
+                    Text("Cerrar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showMoreMenu = false
+                        onBack()
+                    }
+                ) {
+                    Text("Salir del tablero")
+                }
+            }
+        )
     }
 
     val promotionFrom = promotionFromText?.let { Square.tryFromAlgebraic(it) }
@@ -1163,4 +1407,71 @@ internal fun PromotionDialog(
             }
         }
     )
+}
+
+@Composable
+internal fun BoardNoticeBanner(
+    notice: BoardNotice,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = if (notice.isWarning) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val contentColor = if (notice.isWarning) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val borderColor = if (notice.isWarning) {
+        MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    }
+    androidx.compose.material3.Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("board_notice_banner"),
+        shape = RoundedCornerShape(10.dp),
+        color = containerColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
+    ) {
+        Text(
+            text = notice.message,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun MatchFooterAction(
+    glyph: String,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = glyph,
+            color = if (active) MedievalColors.Gold else MedievalColors.Subtext,
+            fontSize = 16.sp
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Serif),
+            color = if (active) MedievalColors.Gold else MedievalColors.Cream
+        )
+    }
 }

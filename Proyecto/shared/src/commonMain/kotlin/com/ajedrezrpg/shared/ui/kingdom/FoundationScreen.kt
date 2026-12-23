@@ -20,15 +20,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
-import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.HeroBannerHeader
 import com.ajedrezrpg.shared.design.LocalSpacing
-import com.ajedrezrpg.shared.design.ScreenTopBar
-import com.ajedrezrpg.shared.design.SectionHeader
+import com.ajedrezrpg.shared.design.MedievalColors
+import com.ajedrezrpg.shared.design.MedievalHexButton
+import com.ajedrezrpg.shared.design.OrnamentalDivider
+import com.ajedrezrpg.shared.design.RibbonHeader
 import com.ajedrezrpg.shared.design.SoldierPortrait
-import com.ajedrezrpg.shared.design.StatusPill
 import com.ajedrezrpg.shared.domain.army.ArmorStyle
 import com.ajedrezrpg.shared.domain.army.ArmyFactory
 import com.ajedrezrpg.shared.domain.army.SoldierClass
@@ -52,106 +57,133 @@ fun FoundationScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.md)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScreenTopBar(
-            title = "Ajedrez RPG simple",
-            subtitle = "Paso 1 de 3 · Fundación del reino",
-            actionLabel = "Ajustes",
-            onAction = onOpenSettings
+        HeroBannerHeader(
+            order = previewOrder,
+            rightActionLabel = "⚙",
+            rightActionTag = "topbar_action",
+            onRightAction = onOpenSettings,
+            bannerHeight = 165.dp
         )
 
-        AjedrezCard(highlighted = true) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-            ) {
-                SoldierPortrait(
-                    spec = SoldierSpriteSpec(
-                        order = previewOrder,
-                        soldierClass = SoldierClass.PAWN,
-                        armorStyle = ArmorStyle.CAMPANA
-                    ),
-                    size = 64.dp,
-                    isLightSquare = true,
-                    contentDescription = "Mara, soldado raso de referencia del reino"
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = "Ajedrez RPG",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 30.sp
+                ),
+                color = MedievalColors.Cream,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Fundación del reino · Sin conexión ni cuentas",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Subtext,
+                textAlign = TextAlign.Center
+            )
+
+            OrnamentalDivider()
+
+            AjedrezCard(highlighted = true) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    StatusPill(text = "Sin conexión · Sin cuentas")
-                    Text(
-                        text = "Funda tu reino y conoce a tus 16 soldados",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                    SoldierPortrait(
+                        spec = SoldierSpriteSpec(
+                            order = previewOrder,
+                            soldierClass = SoldierClass.PAWN,
+                            armorStyle = ArmorStyle.CAMPANA
+                        ),
+                        soldierId = ArmyFactory.MARA_ID,
+                        size = 72.dp,
+                        isLightSquare = true,
+                        selected = true,
+                        contentDescription = "Mara, soldado raso de referencia del reino"
                     )
-                    Text(
-                        text = "Tu plantilla (incluyendo a Mara en e2) existe antes de entrar a la campaña y conserva su ID aunque cambies nombres u orden.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Funda tu reino y conoce a tus 16 soldados",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                            color = MedievalColors.Cream
+                        )
+                        Text(
+                            text = "Tu plantilla (con Mara en e2) conserva su identidad aunque cambies nombres u orden.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Subtext
+                        )
+                    }
                 }
             }
-        }
 
-        AjedrezCard {
-            SectionHeader(
-                title = "Nombre del reino",
-                subtitle = "Máximo ${ArmyFactory.MAX_KINGDOM_NAME_LENGTH} caracteres."
-            )
-            OutlinedTextField(
-                value = kingdomName,
-                onValueChange = onKingdomNameChange,
-                label = { Text("Nombre") },
-                placeholder = { Text("Por ejemplo, Nébrya") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("kingdom_name_input")
-            )
-            Text(
-                text = "Sugerencias rápidas:",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
-            ) {
-                ArmyFactory.suggestedKingdomNames.forEach { suggested ->
-                    FilterChip(
-                        selected = kingdomName.trim().equals(suggested, ignoreCase = true),
-                        onClick = { onSelectSuggestedName(suggested) },
-                        label = { Text(suggested) },
-                        modifier = Modifier.testTag("suggest_${suggested.lowercase()}")
-                    )
+            RibbonHeader(title = "Nombre del reino")
+
+            AjedrezCard {
+                OutlinedTextField(
+                    value = kingdomName,
+                    onValueChange = onKingdomNameChange,
+                    label = { Text("Nombre (máx. ${ArmyFactory.MAX_KINGDOM_NAME_LENGTH} caracteres)") },
+                    placeholder = { Text("Por ejemplo, Nébrya") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("kingdom_name_input")
+                )
+                Text(
+                    text = "Sugerencias rápidas:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MedievalColors.Subtext
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                ) {
+                    ArmyFactory.suggestedKingdomNames.forEach { suggested ->
+                        FilterChip(
+                            selected = kingdomName.trim().equals(suggested, ignoreCase = true),
+                            onClick = { onSelectSuggestedName(suggested) },
+                            label = { Text(suggested) },
+                            modifier = Modifier.testTag("suggest_${suggested.lowercase()}")
+                        )
+                    }
                 }
             }
-        }
 
-        AjedrezCard {
-            SectionHeader(
-                title = "Tu ejército inicial",
-                subtitle = "Se creará al confirmar la orden."
-            )
-            Text(
-                text = "8 soldados rasos (peones, con Mara en e2), 2 caballeros montados (caballos), 2 guardias superpesados (torres), 2 lanceros (alfiles), 1 reina estratega (dama) y 1 rey comandante (rey).",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+            AjedrezCard {
+                Text(
+                    text = "Formación inicial de 16 soldados",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    color = MedievalColors.Cream
+                )
+                Text(
+                    text = "8 soldados rasos (peones, con Mara en e2), 2 caballeros montados (caballos), 2 guardias superpesados (torres), 2 lanceros (alfiles), 1 reina estratega (dama) y 1 rey comandante (rey).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MedievalColors.Subtext
+                )
+            }
 
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            AjedrezPrimaryButton(
+            MedievalHexButton(
                 text = "Elegir orden",
+                trailingGlyph = "→",
                 onClick = onContinueToOrder,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("continue_to_order")
+                modifier = Modifier.testTag("continue_to_order")
             )
+
             AjedrezSecondaryButton(
                 text = "Creación rápida (${kingdomName.trim().ifEmpty { ArmyFactory.suggestedKingdomNames.first() }} · ${previewOrder.shortName})",
                 onClick = onQuickCreate,
@@ -159,7 +191,8 @@ fun FoundationScreen(
                     .fillMaxWidth()
                     .testTag("quick_create_kingdom")
             )
+
+            Spacer(Modifier.height(spacing.md))
         }
-        Spacer(Modifier.height(spacing.sm))
     }
 }

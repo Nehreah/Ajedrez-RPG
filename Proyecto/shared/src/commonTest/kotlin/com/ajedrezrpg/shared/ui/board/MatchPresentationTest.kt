@@ -6,6 +6,7 @@ import com.ajedrezrpg.shared.domain.army.SoldierAppearance
 import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.chess.ChessPiece
+import com.ajedrezrpg.shared.domain.chess.ChessRules
 import com.ajedrezrpg.shared.domain.chess.DrawReason
 import com.ajedrezrpg.shared.domain.chess.GameOutcome
 import com.ajedrezrpg.shared.domain.chess.MatchEngine
@@ -115,5 +116,59 @@ class MatchPresentationTest {
         val moved = MatchEngine.applyMove(match, Move(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4")))
         val lastMoveText = lastMoveDescription(moved, kingdom)
         assertEquals("Última jugada: Mara de e2 a e4", lastMoveText)
+    }
+
+    @Test
+    fun avisosDeTableroYAtajoDeEnroqueFuncionanCorrectamente() {
+        val castlePos = ChessRules.fromFen("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1")
+        val castleOutcome = ChessRules.evaluateOutcome(castlePos)
+
+        // Al seleccionar el rey con enroque disponible aparece aviso claro
+        val kingNotice = explainBoardSelection(
+            position = castlePos,
+            outcome = castleOutcome,
+            selectedSquare = Square.fromAlgebraic("e1"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(kingNotice?.message?.contains("Enroque disponible") == true)
+
+        // Tocar rey (e1) y luego torre (h1) ejecuta enroque corto
+        val tapCastleShort = handleBoardSquareTap(
+            position = castlePos,
+            outcome = castleOutcome,
+            currentSelection = Square.fromAlgebraic("e1"),
+            tappedSquare = Square.fromAlgebraic("h1"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(tapCastleShort is BoardTapResult.ExecuteMove)
+        assertTrue((tapCastleShort as BoardTapResult.ExecuteMove).move.isCastling)
+        assertEquals("g1", tapCastleShort.move.to.algebraic)
+
+        // Tocar casilla vacía sin selección muestra aviso
+        val emptyTap = handleBoardSquareTap(
+            position = castlePos,
+            outcome = castleOutcome,
+            currentSelection = null,
+            tappedSquare = Square.fromAlgebraic("d4"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(emptyTap is BoardTapResult.Select)
+        assertTrue((emptyTap as BoardTapResult.Select).notice?.message?.contains("vacía") == true)
+
+        // Enroque bloqueado por casilla atacada explica el motivo
+        val attackedCastlePos = ChessRules.fromFen("4kr2/8/8/8/8/8/8/R3K2R w KQ - 0 1")
+        val attackedNotice = explainIllegalBoardMove(
+            position = attackedCastlePos,
+            outcome = ChessRules.evaluateOutcome(attackedCastlePos),
+            from = Square.fromAlgebraic("e1"),
+            to = Square.fromAlgebraic("g1"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(attackedNotice.isWarning)
+        assertTrue(attackedNotice.message.contains("pasaría por f1"))
     }
 }
