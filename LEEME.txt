@@ -1,0 +1,10 @@
+Ajedrez RPG simple
+
+1. Abre INICIO.html en el navegador. Incluye el vestidor y el plan de 11 fases.
+2. Abre Proyecto en Antigravity y copia el encargo de la fase 0 desde el HTML.
+3. Para el lote 1A, trae la captura del muestrario, las medidas de casilla, la densidad, los colores, la ruta de recursos y ordenes.png.
+
+Proyecto/art-source/referencia contiene los 48 prototipos estáticos, su generador, el inventario, el vestidor y la ilustración de referencia.
+Los dos ZIP de Originales son copias sin modificar. Conservan el nombre anterior. No es necesario extraerlos. Prevalece el plan de Proyecto con soldados humanos.
+
+Este paquete prepara la implementación. No contiene un juego Android compilado.
