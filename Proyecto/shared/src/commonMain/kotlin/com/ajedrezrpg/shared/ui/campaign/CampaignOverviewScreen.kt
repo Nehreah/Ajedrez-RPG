@@ -35,6 +35,8 @@ import com.ajedrezrpg.shared.domain.army.KingdomProfile
 import com.ajedrezrpg.shared.domain.campaign.CampaignChapter
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
+import com.ajedrezrpg.shared.domain.progression.ArmyProgression
+import com.ajedrezrpg.shared.domain.progression.ProgressionCatalog
 
 @Composable
 fun CampaignOverviewScreen(
@@ -43,6 +45,10 @@ fun CampaignOverviewScreen(
     onStartCampaign: () -> Unit,
     onContinueCampaign: () -> Unit,
     onBack: () -> Unit,
+    progression: ArmyProgression? = null,
+    onPrepareCompany: () -> Unit = {},
+    onOpenBarracks: () -> Unit = {},
+    catalog: ProgressionCatalog = ProgressionCatalog(),
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
@@ -78,6 +84,53 @@ fun CampaignOverviewScreen(
             )
             if (campaign != null) {
                 CampaignSummary(campaign = campaign)
+            }
+        }
+
+        if (progression != null) {
+            AjedrezCard(highlighted = !progression.companyPrepared) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Cuartel y próxima compañía",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${progression.resources.describe()} · " +
+                                if (progression.companyPrepared) {
+                                    "compañía preparada"
+                                } else {
+                                    "compañía por preparar (${catalog.companyPreparationCost.describe()})"
+                                },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    StatusPill(
+                        text = if (progression.companyPrepared) "Lista" else "Por preparar",
+                        highlighted = progression.companyPrepared
+                    )
+                }
+                if (!progression.companyPrepared) {
+                    AjedrezPrimaryButton(
+                        text = "Preparar compañía",
+                        onClick = onPrepareCompany,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("campaign_prepare_company")
+                    )
+                }
+                AjedrezSecondaryButton(
+                    text = "Abrir Cuartel",
+                    onClick = onOpenBarracks,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("campaign_open_barracks")
+                )
             }
         }
 

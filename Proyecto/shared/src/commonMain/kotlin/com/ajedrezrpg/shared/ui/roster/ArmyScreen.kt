@@ -61,6 +61,7 @@ fun ArmyScreen(
     onOpenFase0Sampler: () -> Unit,
     onOpenMatchSetup: () -> Unit,
     onOpenCampaign: () -> Unit,
+    onOpenBarracks: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
@@ -125,6 +126,14 @@ fun ArmyScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("open_campaign")
+        )
+
+        AjedrezSecondaryButton(
+            text = "Cuartel · recursos y memoria",
+            onClick = onOpenBarracks,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("open_barracks")
         )
 
         // Vista destacada traducida del vestidor HTML nativo

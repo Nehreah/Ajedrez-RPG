@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
                 preferencesRepository = container.preferencesRepository,
                 matchRepository = container.matchRepository,
                 campaignRepository = container.campaignRepository,
+                progressionRepository = container.progressionRepository,
                 clockMs = { System.currentTimeMillis() }
             )
         }

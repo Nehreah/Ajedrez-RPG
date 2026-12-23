@@ -104,6 +104,24 @@ data class CampaignEntity(
     val revision: Long
 )
 
+@Entity(tableName = "army_progression")
+data class ArmyProgressionEntity(
+    @PrimaryKey val id: Int = 0,
+    val serialized: String
+)
+
+@Dao
+interface ProgressionDao {
+    @Query("SELECT * FROM army_progression WHERE id = 0 LIMIT 1")
+    suspend fun getProgression(): ArmyProgressionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProgression(progression: ArmyProgressionEntity)
+
+    @Query("DELETE FROM army_progression")
+    suspend fun deleteProgression()
+}
+
 @Dao
 interface CampaignDao {
     @Query("SELECT * FROM campaign_state WHERE id = 0 LIMIT 1")
@@ -184,15 +202,17 @@ interface MatchDao {
         SoldierEntity::class,
         SoldierAppearanceEntity::class,
         MatchEntity::class,
-        CampaignEntity::class
+        CampaignEntity::class,
+        ArmyProgressionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AjedrezDatabase : RoomDatabase() {
     abstract fun kingdomDao(): KingdomDao
     abstract fun matchDao(): MatchDao
     abstract fun campaignDao(): CampaignDao
+    abstract fun progressionDao(): ProgressionDao
 
     companion object {
         private const val DATABASE_NAME = "ajedrez_rpg.db"
@@ -244,13 +264,27 @@ abstract class AjedrezDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `army_progression` (
+                        `id` INTEGER NOT NULL,
+                        `serialized` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun create(context: Context): AjedrezDatabase =
             Room.databaseBuilder(
                 context = context.applicationContext,
                 klass = AjedrezDatabase::class.java,
                 name = DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

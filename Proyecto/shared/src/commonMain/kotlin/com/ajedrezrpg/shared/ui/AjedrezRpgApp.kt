@@ -27,6 +27,7 @@ import com.ajedrezrpg.shared.data.InMemoryCampaignRepository
 import com.ajedrezrpg.shared.data.InMemoryKingdomRepository
 import com.ajedrezrpg.shared.data.InMemoryMatchRepository
 import com.ajedrezrpg.shared.data.InMemoryPreferencesRepository
+import com.ajedrezrpg.shared.data.InMemoryProgressionRepository
 import com.ajedrezrpg.shared.design.AjedrezRpgTheme
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.ScreenTopBar
@@ -34,6 +35,10 @@ import com.ajedrezrpg.shared.domain.army.KingdomRepository
 import com.ajedrezrpg.shared.domain.army.PreferencesRepository
 import com.ajedrezrpg.shared.domain.campaign.CampaignRepository
 import com.ajedrezrpg.shared.domain.chess.MatchRepository
+import com.ajedrezrpg.shared.domain.progression.ProgressionEngine
+import com.ajedrezrpg.shared.domain.progression.ProgressionRepository
+import com.ajedrezrpg.shared.ui.barracks.BarracksScreen
+import com.ajedrezrpg.shared.ui.barracks.TrainingScreen
 import com.ajedrezrpg.shared.ui.board.MatchBoardScreen
 import com.ajedrezrpg.shared.ui.board.MatchSetupScreen
 import com.ajedrezrpg.shared.ui.campaign.CampaignBoardScreen
@@ -55,17 +60,25 @@ fun AjedrezRpgApp(
     preferencesRepository: PreferencesRepository = remember { InMemoryPreferencesRepository() },
     matchRepository: MatchRepository = remember { InMemoryMatchRepository() },
     campaignRepository: CampaignRepository = remember { InMemoryCampaignRepository() },
+    progressionRepository: ProgressionRepository = remember { InMemoryProgressionRepository() },
     clockMs: () -> Long = { 0L }
 ) {
     val scope = rememberCoroutineScope()
-    val stateHolder = remember(kingdomRepository, preferencesRepository, matchRepository, campaignRepository) {
+    val stateHolder = remember(
+        kingdomRepository,
+        preferencesRepository,
+        matchRepository,
+        campaignRepository,
+        progressionRepository
+    ) {
         AppStateHolder(
             kingdomRepository = kingdomRepository,
             preferencesRepository = preferencesRepository,
             scope = scope,
             clockMs = clockMs,
             matchRepository = matchRepository,
-            campaignRepository = campaignRepository
+            campaignRepository = campaignRepository,
+            progressionRepository = progressionRepository
         )
     }
 
@@ -140,7 +153,8 @@ fun AjedrezRpgApp(
                                         onOpenSettings = stateHolder::openSettings,
                                         onOpenFase0Sampler = stateHolder::openFase0Sampler,
                                         onOpenMatchSetup = stateHolder::openMatchSetup,
-                                        onOpenCampaign = stateHolder::openCampaignOverview
+                                        onOpenCampaign = stateHolder::openCampaignOverview,
+                                        onOpenBarracks = stateHolder::openBarracks
                                     )
                                 } else {
                                     FoundationScreen(
@@ -239,7 +253,10 @@ fun AjedrezRpgApp(
                                         campaign = state.campaign,
                                         onStartCampaign = stateHolder::startCampaign,
                                         onContinueCampaign = stateHolder::continueCampaign,
-                                        onBack = { stateHolder.navigateBack() }
+                                        onBack = { stateHolder.navigateBack() },
+                                        progression = state.progression,
+                                        onPrepareCompany = stateHolder::prepareCampaignCompany,
+                                        onOpenBarracks = stateHolder::openBarracks
                                     )
                                 } else {
                                     FoundationScreen(
@@ -285,6 +302,75 @@ fun AjedrezRpgApp(
                                             Text("Volver a la campaña")
                                         }
                                     }
+                                }
+                            }
+
+                            AppRoute.Barracks -> {
+                                val kingdom = state.kingdom
+                                val progression = state.progression
+                                if (kingdom != null && progression != null) {
+                                    BarracksScreen(
+                                        kingdom = kingdom,
+                                        progression = progression,
+                                        campaign = state.campaign,
+                                        reproduction = state.reproduction,
+                                        onPrepareCompany = stateHolder::prepareCampaignCompany,
+                                        onRecruitSuccessor = stateHolder::recruitSuccessor,
+                                        onReinstateVeteran = stateHolder::reinstateVeteran,
+                                        onPurchaseSpecialization = stateHolder::purchaseSpecialization,
+                                        onOpenTraining = stateHolder::openTraining,
+                                        onReproduceTitle = stateHolder::reproduceTitle,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else if (kingdom != null) {
+                                    val fallback = ProgressionEngine.initialProgression(kingdom)
+                                    BarracksScreen(
+                                        kingdom = kingdom,
+                                        progression = fallback,
+                                        campaign = state.campaign,
+                                        reproduction = state.reproduction,
+                                        onPrepareCompany = stateHolder::prepareCampaignCompany,
+                                        onRecruitSuccessor = stateHolder::recruitSuccessor,
+                                        onReinstateVeteran = stateHolder::reinstateVeteran,
+                                        onPurchaseSpecialization = stateHolder::purchaseSpecialization,
+                                        onOpenTraining = stateHolder::openTraining,
+                                        onReproduceTitle = stateHolder::reproduceTitle,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    FoundationScreen(
+                                        kingdomName = state.draftKingdomName,
+                                        previewOrder = state.draftOrder,
+                                        onKingdomNameChange = stateHolder::updateDraftKingdomName,
+                                        onSelectSuggestedName = stateHolder::selectSuggestedKingdomName,
+                                        onContinueToOrder = { stateHolder.continueToOrderSelection() },
+                                        onQuickCreate = { stateHolder.quickCreateKingdom() },
+                                        onOpenSettings = stateHolder::openSettings
+                                    )
+                                }
+                            }
+
+                            is AppRoute.Training -> {
+                                val kingdom = state.kingdom
+                                if (kingdom != null) {
+                                    TrainingScreen(
+                                        problemId = route.problemId,
+                                        progression = state.progression,
+                                        onSolve = { move ->
+                                            stateHolder.solveTrainingProblem(route.problemId, move)
+                                        },
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    FoundationScreen(
+                                        kingdomName = state.draftKingdomName,
+                                        previewOrder = state.draftOrder,
+                                        onKingdomNameChange = stateHolder::updateDraftKingdomName,
+                                        onSelectSuggestedName = stateHolder::selectSuggestedKingdomName,
+                                        onContinueToOrder = { stateHolder.continueToOrderSelection() },
+                                        onQuickCreate = { stateHolder.quickCreateKingdom() },
+                                        onOpenSettings = stateHolder::openSettings
+                                    )
                                 }
                             }
 

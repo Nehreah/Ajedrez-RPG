@@ -2,6 +2,7 @@ package com.ajedrezrpg.shared.ui
 
 import com.ajedrezrpg.shared.data.InMemoryCampaignRepository
 import com.ajedrezrpg.shared.data.InMemoryMatchRepository
+import com.ajedrezrpg.shared.data.InMemoryProgressionRepository
 import com.ajedrezrpg.shared.domain.army.ArmyFactory
 import com.ajedrezrpg.shared.domain.army.KingdomProfile
 import com.ajedrezrpg.shared.domain.army.KingdomRepository
@@ -32,6 +33,15 @@ import com.ajedrezrpg.shared.domain.chess.Move
 import com.ajedrezrpg.shared.domain.chess.Position
 import com.ajedrezrpg.shared.domain.chess.Side
 import com.ajedrezrpg.shared.domain.chess.SimpleChessAi
+import com.ajedrezrpg.shared.domain.progression.ArmyChangeOutcome
+import com.ajedrezrpg.shared.domain.progression.ArmyProgression
+import com.ajedrezrpg.shared.domain.progression.CaptureReproduction
+import com.ajedrezrpg.shared.domain.progression.ProgressionAction
+import com.ajedrezrpg.shared.domain.progression.ProgressionCatalog
+import com.ajedrezrpg.shared.domain.progression.ProgressionEngine
+import com.ajedrezrpg.shared.domain.progression.ProgressionRepository
+import com.ajedrezrpg.shared.domain.progression.SoldierSpecialization
+import com.ajedrezrpg.shared.domain.progression.TitleId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +66,8 @@ sealed interface AppRoute {
     data object MatchBoard : AppRoute
     data object CampaignOverview : AppRoute
     data object CampaignBoard : AppRoute
+    data object Barracks : AppRoute
+    data class Training(val problemId: String) : AppRoute
 }
 
 data class AppUiState(
@@ -75,6 +87,8 @@ data class AppUiState(
     val campaignPosition: Position? = null,
     val campaignOutcome: GameOutcome? = null,
     val campaignAiThinking: Boolean = false,
+    val progression: ArmyProgression? = null,
+    val reproduction: CaptureReproduction? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 ) {
@@ -92,7 +106,8 @@ private data class InitialLoad(
     val preferences: PreferencesState,
     val kingdom: KingdomProfile?,
     val match: MatchState?,
-    val campaign: CampaignState?
+    val campaign: CampaignState?,
+    val progression: ArmyProgression?
 )
 
 /**
@@ -112,13 +127,16 @@ class AppStateHolder(
     private val campaignRepository: CampaignRepository = InMemoryCampaignRepository(),
     private val evaluateCampaignAi: suspend (CampaignAiRequest) -> CampaignAiResult? = { request ->
         withContext(Dispatchers.Default) { CampaignAi.chooseMove(request) }
-    }
+    },
+    private val progressionRepository: ProgressionRepository = InMemoryProgressionRepository(),
+    private val progressionCatalog: ProgressionCatalog = ProgressionCatalog()
 ) {
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
 
     private val matchMutex = Mutex()
     private val campaignMutex = Mutex()
+    private val progressionMutex = Mutex()
     private var aiJob: Job? = null
     private var campaignAiJob: Job? = null
     private var matchSequence: Long = 0L
@@ -145,12 +163,34 @@ class AppStateHolder(
                 val validCampaign = candidateCampaign?.takeIf { candidate ->
                     campaignIsValidForKingdom(candidate, kingdom)
                 }
-                InitialLoad(prefs, kingdom, validMatch, validCampaign)
+                val loadedProgression = if (kingdom != null) {
+                    val candidate = runCatching { progressionRepository.loadProgression() }.getOrNull()
+                        ?.takeIf { ProgressionEngine.validateProgression(it).isEmpty() }
+                    val base = candidate ?: ProgressionEngine.initialProgression(kingdom, progressionCatalog)
+                    val reconciled = if (validCampaign != null) {
+                        ProgressionEngine.reconcileCampaign(
+                            progression = base,
+                            campaign = validCampaign,
+                            kingdom = kingdom,
+                            catalog = progressionCatalog
+                        ).value?.progression ?: base
+                    } else {
+                        base
+                    }
+                    if (reconciled != candidate) {
+                        progressionRepository.saveProgression(reconciled)
+                    }
+                    reconciled
+                } else {
+                    null
+                }
+                InitialLoad(prefs, kingdom, validMatch, validCampaign, loadedProgression)
             }.onSuccess { loaded ->
                 val prefs = loaded.preferences
                 val kingdom = loaded.kingdom
                 val match = loaded.match
                 val campaign = loaded.campaign
+                val progression = loaded.progression
                 val restoreCampaign = kingdom != null && campaign?.activeBattle != null
                 val restoreMatch = !restoreCampaign && kingdom != null && match != null
                 val matchPosition = match?.let { candidate ->
@@ -199,6 +239,8 @@ class AppStateHolder(
                         campaign = campaign,
                         campaignPosition = if (restoreCampaign) campaignPosition else null,
                         campaignOutcome = if (restoreCampaign) campaignOutcome else null,
+                        progression = progression,
+                        reproduction = null,
                         aiThinking = false,
                         campaignAiThinking = false,
                         errorMessage = null
@@ -315,9 +357,11 @@ class AppStateHolder(
             order = order,
             foundedAtEpochMs = clockMs()
         )
+        val progression = ProgressionEngine.initialProgression(kingdom, progressionCatalog)
         scope.launch {
             runCatching {
                 kingdomRepository.saveKingdom(kingdom)
+                progressionRepository.saveProgression(progression)
             }.onSuccess {
                 _state.update {
                     it.copy(
@@ -327,6 +371,7 @@ class AppStateHolder(
                         route = AppRoute.Army,
                         backStack = emptyList(),
                         selectedArmySoldierId = ArmyFactory.MARA_ID,
+                        progression = progression,
                         statusMessage = "Reino ${kingdom.name} fundado con 16 soldados.",
                         errorMessage = null
                     )
@@ -561,12 +606,16 @@ class AppStateHolder(
                 }
                 val position = MatchEngine.position(next)
                 val outcome = MatchEngine.outcome(next, position)
+                val updatedProgression = currentState.kingdom?.let { currentKingdom ->
+                    reconcileMatchProgression(next, outcome, currentKingdom)
+                }
                 _state.update {
                     it.copy(
                         activeMatch = next,
                         matchPosition = position,
                         matchOutcome = outcome,
                         aiThinking = false,
+                        progression = updatedProgression ?: it.progression,
                         statusMessage = null,
                         errorMessage = null
                     )
@@ -697,12 +746,16 @@ class AppStateHolder(
             }
             val nextPosition = MatchEngine.position(next)
             val nextOutcome = MatchEngine.outcome(next, nextPosition)
+            val updatedProgression = state.kingdom?.let { currentKingdom ->
+                reconcileMatchProgression(next, nextOutcome, currentKingdom)
+            }
             _state.update {
                 it.copy(
                     activeMatch = next,
                     matchPosition = nextPosition,
                     matchOutcome = nextOutcome,
                     aiThinking = false,
+                    progression = updatedProgression ?: it.progression,
                     errorMessage = null
                 )
             }
@@ -793,9 +846,19 @@ class AppStateHolder(
     }
 
     fun startCampaign() {
-        val kingdom = _state.value.kingdom
+        val current = _state.value
+        val kingdom = current.kingdom
         if (kingdom == null) {
             _state.update { it.copy(errorMessage = "Funda un reino antes de iniciar la campaña.") }
+            return
+        }
+        val progression = current.progression
+        if (progression != null && !progression.companyPrepared) {
+            _state.update {
+                it.copy(
+                    errorMessage = "Prepara la próxima compañía en el Cuartel antes de iniciar otra expedición."
+                )
+            }
             return
         }
         cancelCampaignAiJob()
@@ -925,12 +988,16 @@ class AppStateHolder(
                 }
                 val nextPosition = CampaignEngine.position(next)
                 val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+                val updatedProgression = currentState.kingdom?.let { currentKingdom ->
+                    reconcileCampaignProgression(next, currentKingdom)
+                }
                 _state.update {
                     it.copy(
                         campaign = next,
                         campaignPosition = nextPosition,
                         campaignOutcome = nextOutcome,
                         campaignAiThinking = false,
+                        progression = updatedProgression ?: it.progression,
                         statusMessage = null,
                         errorMessage = null
                     )
@@ -971,12 +1038,16 @@ class AppStateHolder(
                 }
                 val nextPosition = CampaignEngine.position(next)
                 val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+                val updatedProgression = currentState.kingdom?.let { currentKingdom ->
+                    reconcileCampaignProgression(next, currentKingdom)
+                }
                 _state.update {
                     it.copy(
                         campaign = next,
                         campaignPosition = nextPosition,
                         campaignOutcome = nextOutcome,
                         campaignAiThinking = false,
+                        progression = updatedProgression ?: it.progression,
                         statusMessage = "Tablas reclamadas: puedes repetir el capítulo.",
                         errorMessage = null
                     )
@@ -1076,6 +1147,9 @@ class AppStateHolder(
             }
             val nextPosition = CampaignEngine.position(next)
             val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+            val updatedProgression = state.kingdom?.let { currentKingdom ->
+                reconcileCampaignProgression(next, currentKingdom)
+            }
             _state.update { latest ->
                 val active = latest.campaign
                 if (active?.campaignId == current.campaignId && active.revision == current.revision) {
@@ -1084,6 +1158,7 @@ class AppStateHolder(
                         campaignPosition = nextPosition,
                         campaignOutcome = nextOutcome,
                         campaignAiThinking = false,
+                        progression = updatedProgression ?: latest.progression,
                         errorMessage = null
                     )
                 } else {
@@ -1121,12 +1196,16 @@ class AppStateHolder(
                 }
                 val nextPosition = CampaignEngine.position(next)
                 val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+                val updatedProgression = _state.value.kingdom?.let { currentKingdom ->
+                    reconcileCampaignProgression(next, currentKingdom)
+                }
                 _state.update {
                     it.copy(
                         campaign = next,
                         campaignPosition = nextPosition,
                         campaignOutcome = nextOutcome,
                         campaignAiThinking = false,
+                        progression = updatedProgression ?: it.progression,
                         statusMessage = "Capítulo ${next.chapter.roman} iniciado con ${next.roster.aliveCount} supervivientes.",
                         errorMessage = null
                     )
@@ -1163,12 +1242,16 @@ class AppStateHolder(
                 }
                 val nextPosition = CampaignEngine.position(retried)
                 val nextOutcome = CampaignEngine.outcome(retried, nextPosition)
+                val updatedProgression = _state.value.kingdom?.let { currentKingdom ->
+                    reconcileCampaignProgression(retried, currentKingdom)
+                }
                 _state.update {
                     it.copy(
                         campaign = retried,
                         campaignPosition = nextPosition,
                         campaignOutcome = nextOutcome,
                         campaignAiThinking = false,
+                        progression = updatedProgression ?: it.progression,
                         statusMessage = "Capítulo ${retried.chapter.roman} repetido desde su entrada sin acumular recursos.",
                         errorMessage = null
                     )
@@ -1247,6 +1330,287 @@ class AppStateHolder(
         campaignAiJob = null
     }
 
+    fun openBarracks() {
+        val current = _state.value
+        if (current.kingdom == null) return
+        if (current.route == AppRoute.Barracks) return
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.Barracks,
+                reproduction = null,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun openTraining(problemId: String) {
+        if (_state.value.kingdom == null) return
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.Training(problemId),
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun solveTrainingProblem(problemId: String, move: Move) {
+        val current = _state.value
+        val kingdom = current.kingdom ?: return
+        val baseProgression = current.progression
+            ?: ProgressionEngine.initialProgression(kingdom, progressionCatalog)
+        scope.launch {
+            progressionMutex.withLock {
+                val latestState = _state.value
+                val latestKingdom = latestState.kingdom ?: return@withLock
+                val latestProgression = latestState.progression
+                    ?: ProgressionEngine.initialProgression(latestKingdom, progressionCatalog)
+                val result = ProgressionEngine.solveTraining(
+                    progression = latestProgression,
+                    problemId = problemId,
+                    move = move,
+                    catalog = progressionCatalog
+                )
+                val outcome = result.value
+                if (outcome == null) {
+                    _state.update { it.copy(errorMessage = result.error ?: "No se pudo resolver el problema.") }
+                    return@withLock
+                }
+                try {
+                    progressionRepository.saveProgression(outcome.progression)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(errorMessage = "No se pudo guardar el entrenamiento: ${error.message ?: "error desconocido"}")
+                    }
+                    return@withLock
+                }
+                _state.update {
+                    it.copy(
+                        progression = outcome.progression,
+                        statusMessage = result.message,
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun prepareCampaignCompany() {
+        val current = _state.value
+        val kingdom = current.kingdom ?: return
+        val baseProgression = current.progression
+            ?: ProgressionEngine.initialProgression(kingdom, progressionCatalog)
+        scope.launch {
+            progressionMutex.withLock {
+                val latestState = _state.value
+                val latestProgression = latestState.progression ?: baseProgression
+                val result = ProgressionEngine.prepareCompany(
+                    progression = latestProgression,
+                    campaign = latestState.campaign,
+                    catalog = progressionCatalog
+                )
+                val updated = result.value
+                if (updated == null) {
+                    _state.update { it.copy(errorMessage = result.error ?: "No se pudo preparar la compañía.") }
+                    return@withLock
+                }
+                if (updated != latestProgression) {
+                    try {
+                        progressionRepository.saveProgression(updated)
+                    } catch (error: Throwable) {
+                        if (error is CancellationException) throw error
+                        _state.update {
+                            it.copy(errorMessage = "No se pudo guardar la preparación: ${error.message ?: "error desconocido"}")
+                        }
+                        return@withLock
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        progression = updated,
+                        statusMessage = result.message,
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun recruitSuccessor(slotSoldierId: String) {
+        changeFormation { kingdom, progression, campaign ->
+            ProgressionEngine.recruitSuccessor(
+                kingdom = kingdom,
+                progression = progression,
+                slotSoldierId = slotSoldierId,
+                campaign = campaign,
+                catalog = progressionCatalog
+            )
+        }
+    }
+
+    fun reinstateVeteran(historicalSoldierId: String, slotSoldierId: String) {
+        changeFormation { kingdom, progression, campaign ->
+            ProgressionEngine.reinstateVeteran(
+                kingdom = kingdom,
+                progression = progression,
+                historicalSoldierId = historicalSoldierId,
+                slotSoldierId = slotSoldierId,
+                campaign = campaign
+            )
+        }
+    }
+
+    private fun changeFormation(
+        action: (KingdomProfile, ArmyProgression, CampaignState?) -> ProgressionAction<ArmyChangeOutcome>
+    ) {
+        val current = _state.value
+        val kingdom = current.kingdom ?: return
+        val baseProgression = current.progression
+            ?: ProgressionEngine.initialProgression(kingdom, progressionCatalog)
+        scope.launch {
+            progressionMutex.withLock {
+                val latestState = _state.value
+                val latestKingdom = latestState.kingdom ?: return@withLock
+                val latestProgression = latestState.progression ?: baseProgression
+                val result = action(latestKingdom, latestProgression, latestState.campaign)
+                val outcome = result.value
+                if (outcome == null) {
+                    _state.update { it.copy(errorMessage = result.error ?: "No se pudo cambiar la formación.") }
+                    return@withLock
+                }
+                try {
+                    kingdomRepository.saveKingdom(outcome.kingdom)
+                    progressionRepository.saveProgression(outcome.progression)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(errorMessage = "No se pudo guardar el cambio de formación: ${error.message ?: "error desconocido"}")
+                    }
+                    return@withLock
+                }
+                _state.update {
+                    it.copy(
+                        kingdom = outcome.kingdom,
+                        progression = outcome.progression,
+                        selectedArmySoldierId = outcome.addedSoldier.id,
+                        statusMessage = result.message,
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun purchaseSpecialization(soldierId: String, specialization: SoldierSpecialization) {
+        val current = _state.value
+        val kingdom = current.kingdom ?: return
+        if (kingdom.soldierById(soldierId) == null) {
+            _state.update { it.copy(errorMessage = "Soldado no encontrado: $soldierId.") }
+            return
+        }
+        val baseProgression = current.progression
+            ?: ProgressionEngine.initialProgression(kingdom, progressionCatalog)
+        scope.launch {
+            progressionMutex.withLock {
+                val latestState = _state.value
+                val latestProgression = latestState.progression ?: baseProgression
+                val result = ProgressionEngine.purchaseSpecialization(
+                    progression = latestProgression,
+                    soldierId = soldierId,
+                    specialization = specialization,
+                    campaign = latestState.campaign,
+                    catalog = progressionCatalog
+                )
+                val updated = result.value
+                if (updated == null) {
+                    _state.update { it.copy(errorMessage = result.error ?: "No se pudo comprar la especialización.") }
+                    return@withLock
+                }
+                if (updated != latestProgression) {
+                    try {
+                        progressionRepository.saveProgression(updated)
+                    } catch (error: Throwable) {
+                        if (error is CancellationException) throw error
+                        _state.update {
+                            it.copy(errorMessage = "No se pudo guardar la especialización: ${error.message ?: "error desconocido"}")
+                        }
+                        return@withLock
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        progression = updated,
+                        statusMessage = result.message,
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun reproduceTitle(title: TitleId) {
+        val current = _state.value
+        val progression = current.progression ?: return
+        val reproduction = ProgressionEngine.reproduceCapture(progression, title)
+        _state.update {
+            it.copy(
+                reproduction = reproduction,
+                statusMessage = reproduction.description,
+                errorMessage = null
+            )
+        }
+    }
+
+    private suspend fun reconcileCampaignProgression(
+        campaign: CampaignState,
+        kingdom: KingdomProfile
+    ): ArmyProgression? {
+        val progression = _state.value.progression ?: return null
+        val update = ProgressionEngine.reconcileCampaign(
+            progression = progression,
+            campaign = campaign,
+            kingdom = kingdom,
+            catalog = progressionCatalog
+        ).value ?: return null
+        if (update.progression == progression) return progression
+        return runCatching {
+            progressionRepository.saveProgression(update.progression)
+            update.progression
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            _state.update {
+                it.copy(errorMessage = "No se pudo guardar la memoria del cuartel: ${error.message ?: "error desconocido"}")
+            }
+            progression
+        }
+    }
+
+    private suspend fun reconcileMatchProgression(
+        match: MatchState,
+        outcome: GameOutcome,
+        kingdom: KingdomProfile
+    ): ArmyProgression? {
+        val progression = _state.value.progression ?: return null
+        val update = ProgressionEngine.reconcileMatch(
+            progression = progression,
+            match = match,
+            rival = match.scenario.enemyLeaderName,
+            kingdom = kingdom
+        ).value ?: return null
+        if (update.progression == progression) return progression
+        return runCatching {
+            progressionRepository.saveProgression(update.progression)
+            update.progression
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            progression
+        }
+    }
+
     fun openSettings() {
         _state.update {
             it.copy(
@@ -1317,6 +1681,7 @@ class AppStateHolder(
                 kingdomRepository.clear()
                 matchRepository.clearActiveMatch()
                 campaignRepository.clearCampaign()
+                progressionRepository.clearProgression()
             }.onSuccess {
                 _state.update {
                     it.copy(
@@ -1333,6 +1698,8 @@ class AppStateHolder(
                         campaignPosition = null,
                         campaignOutcome = null,
                         campaignAiThinking = false,
+                        progression = null,
+                        reproduction = null,
                         statusMessage = "Reino reiniciado. Puedes fundar uno nuevo.",
                         errorMessage = null
                     )

@@ -4,16 +4,18 @@ Proyecto Android primero con Kotlin Multiplatform y Compose Multiplatform. El pl
 
 ## Estado actual
 
-**Fase 4 · Campaña «La caída de Eryndor»** implementada y verificada en JVM y compilación Android (`0.4.0-fase4`, `versionCode 4`), sobre el motor y la persistencia de las fases anteriores:
+**Fase 5 · Cuartel, recuperación y memoria del ejército** implementada y verificada en JVM y compilación Android (`0.5.0-fase5`, `versionCode 5`), sobre el motor, la persistencia y la campaña de las fases anteriores:
 
-- Campaña offline de cuatro capítulos: I Isolde y dos caballos; II Severin, torre y alfil; III alfil y ocho peones (incluidos promovidos); IV Oswald con formación clásica completa y reglas clásicas.
-- Bajas definitivas en la expedición, prisioneros con identidad sin duplicados, promociones que conservan clase y vuelven a la casilla del peón original, rendición rival sin cautivos, tablas con repetición del capítulo desde su entrada y retirada si solo queda el rey antes de IV.
-- IA con alfa-beta, límite de tiempo, semillas fijas y evaluación por perfil; Oswald puntúa solo ganancias inmediatas. Simulador local determinista con rutas cauta/imprudente.
-- Guardado en Room después de cada jugada y entre capítulos (tabla `campaign_state`, base versión 3 con migración 2→3); al reabrir durante el turno rival se restaura la batalla y se calcula una sola respuesta ligada a `(campaignId, revision)`.
-- Pantallas de resumen de campaña y tablero reutilizando el tablero accesible, la ficha de pieza, la promoción y la selección por coordenadas de Fase 3.
-- **72/72 pruebas JVM correctas** (27 nuevas de Fase 4); APK debug compilado (13 028 906 bytes) y lint con 0 errores (11 avisos de versiones disponibles).
+- Cuartel offline con saldos de oro, provisiones y conocimiento; catálogo editable de costes y premios (`ProgressionCatalog`).
+- Reclutamiento de sucesores con ID nuevo y biografía propia sin sobrescribir la del titular, que pasa a memoria histórica; recuperación de veteranos con su ID y biografía originales.
+- Preparación de la próxima compañía al cerrar una expedición; gasto bloqueado durante expediciones activas y sin ventajas compradas en duelos.
+- Entrenamiento con cuatro problemas propios (coronación, tenedor, clavada y mate) sin esperas y repetible como vía gratuita desde saldo cero.
+- Títulos verificables `Fundador`, `Matagigantes` y `Ascendido` con rival, turno, repetición y crónicas locales basadas en plantillas y rasgos; reproducción de la hazaña sin conceder recursos.
+- Persistencia Room versión 4 (migración 3→4, tabla `army_progression`, esquema `4.json`) con repositorios en memoria y Room.
+- Pantallas de Cuartel y Entrenamiento, tarjeta de cuartel en Campaña y acceso desde Ejército.
+- **86/86 pruebas JVM correctas** (14 nuevas de Fase 5, incluidas simulación de 10 derrotas, reapertura sin duplicar premios, reclutamiento repetido y reproducción de títulos); APK debug compilado (13 143 653 bytes) y lint con 0 errores (11 avisos de versiones disponibles).
 
-Evidencia y pendientes en dispositivo: [`docs/FASE_0.md`](docs/FASE_0.md), [`docs/FASE_1.md`](docs/FASE_1.md), [`docs/FASE_2.md`](docs/FASE_2.md), [`docs/FASE_3.md`](docs/FASE_3.md) y [`docs/FASE_4.md`](docs/FASE_4.md). La verificación manual y las capturas en dispositivo/emulador de las fases 3 y 4 siguen pendientes porque este entorno no dispone de `/dev/kvm` ni de dispositivo conectado.
+Evidencia y pendientes en dispositivo: [`docs/FASE_0.md`](docs/FASE_0.md), [`docs/FASE_1.md`](docs/FASE_1.md), [`docs/FASE_2.md`](docs/FASE_2.md), [`docs/FASE_3.md`](docs/FASE_3.md), [`docs/FASE_4.md`](docs/FASE_4.md) y [`docs/FASE_5.md`](docs/FASE_5.md). La verificación manual y las capturas en dispositivo/emulador de las fases 3–5 siguen pendientes porque este entorno no dispone de `/dev/kvm` ni de dispositivo conectado.
 
 ## Matriz de versiones comprobada
 

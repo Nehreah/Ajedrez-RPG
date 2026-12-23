@@ -1,0 +1,403 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "c86b444c6c9710a98ba0940e38752a42",
+    "entities": [
+      {
+        "tableName": "kingdoms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `orderId` TEXT NOT NULL, `foundedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orderId",
+            "columnName": "orderId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "foundedAtEpochMs",
+            "columnName": "foundedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "soldiers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `kingdomId` TEXT NOT NULL, `name` TEXT NOT NULL, `baseClassId` TEXT NOT NULL, `startingSquare` TEXT NOT NULL, `traitsSerialized` TEXT NOT NULL, `origin` TEXT NOT NULL, `emblemId` TEXT NOT NULL, `bioNote` TEXT NOT NULL, `isReferenceCharacter` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`kingdomId`) REFERENCES `kingdoms`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kingdomId",
+            "columnName": "kingdomId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baseClassId",
+            "columnName": "baseClassId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startingSquare",
+            "columnName": "startingSquare",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "traitsSerialized",
+            "columnName": "traitsSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "origin",
+            "columnName": "origin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "emblemId",
+            "columnName": "emblemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bioNote",
+            "columnName": "bioNote",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isReferenceCharacter",
+            "columnName": "isReferenceCharacter",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_soldiers_kingdomId",
+            "unique": false,
+            "columnNames": [
+              "kingdomId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_soldiers_kingdomId` ON `${TABLE_NAME}` (`kingdomId`)"
+          },
+          {
+            "name": "index_soldiers_kingdomId_startingSquare",
+            "unique": true,
+            "columnNames": [
+              "kingdomId",
+              "startingSquare"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_soldiers_kingdomId_startingSquare` ON `${TABLE_NAME}` (`kingdomId`, `startingSquare`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "kingdoms",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "kingdomId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "soldier_appearances",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`soldierId` TEXT NOT NULL, `soldierClassId` TEXT NOT NULL, `armorStyleId` TEXT NOT NULL, `insigniaVariant` TEXT NOT NULL, PRIMARY KEY(`soldierId`, `soldierClassId`), FOREIGN KEY(`soldierId`) REFERENCES `soldiers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "soldierId",
+            "columnName": "soldierId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soldierClassId",
+            "columnName": "soldierClassId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "armorStyleId",
+            "columnName": "armorStyleId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "insigniaVariant",
+            "columnName": "insigniaVariant",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "soldierId",
+            "soldierClassId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_soldier_appearances_soldierId",
+            "unique": false,
+            "columnNames": [
+              "soldierId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_soldier_appearances_soldierId` ON `${TABLE_NAME}` (`soldierId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "soldiers",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "soldierId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "active_match",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `matchId` TEXT NOT NULL, `scenarioId` TEXT NOT NULL, `initialFen` TEXT NOT NULL, `whiteIdsSerialized` TEXT NOT NULL, `blackIdsSerialized` TEXT NOT NULL, `movesSerialized` TEXT NOT NULL, `revision` INTEGER NOT NULL, `lastMoveUci` TEXT, `boardFlipped` INTEGER NOT NULL, `claimedDrawReason` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "matchId",
+            "columnName": "matchId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scenarioId",
+            "columnName": "scenarioId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "initialFen",
+            "columnName": "initialFen",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "whiteIdsSerialized",
+            "columnName": "whiteIdsSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blackIdsSerialized",
+            "columnName": "blackIdsSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "movesSerialized",
+            "columnName": "movesSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastMoveUci",
+            "columnName": "lastMoveUci",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "boardFlipped",
+            "columnName": "boardFlipped",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "claimedDrawReason",
+            "columnName": "claimedDrawReason",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "campaign_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `campaignId` TEXT NOT NULL, `chapterId` TEXT NOT NULL, `status` TEXT NOT NULL, `resolution` TEXT, `rosterSerialized` TEXT NOT NULL, `chapterStartRosterSerialized` TEXT, `prisonersSerialized` TEXT NOT NULL, `chapterStartPrisonersSerialized` TEXT NOT NULL, `completedChaptersSerialized` TEXT NOT NULL, `battleSerialized` TEXT, `revision` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "campaignId",
+            "columnName": "campaignId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chapterId",
+            "columnName": "chapterId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resolution",
+            "columnName": "resolution",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rosterSerialized",
+            "columnName": "rosterSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chapterStartRosterSerialized",
+            "columnName": "chapterStartRosterSerialized",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "prisonersSerialized",
+            "columnName": "prisonersSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chapterStartPrisonersSerialized",
+            "columnName": "chapterStartPrisonersSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedChaptersSerialized",
+            "columnName": "completedChaptersSerialized",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "battleSerialized",
+            "columnName": "battleSerialized",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "revision",
+            "columnName": "revision",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "army_progression",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `serialized` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serialized",
+            "columnName": "serialized",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c86b444c6c9710a98ba0940e38752a42')"
+    ]
+  }
+}
