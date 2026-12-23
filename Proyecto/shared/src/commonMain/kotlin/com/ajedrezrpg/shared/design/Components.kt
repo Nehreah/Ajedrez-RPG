@@ -265,7 +265,8 @@ fun SoldierPortrait(
     isLightSquare: Boolean = true,
     selected: Boolean = false,
     contentDescription: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    soldierId: String? = null
 ) {
     val highContrast = LocalHighContrast.current
     val backgroundColor = when {
@@ -292,11 +293,7 @@ fun SoldierPortrait(
             )
             .padding(2.dp)
     ) {
-        PixelSprite(
-            resource = SpriteCatalog.resolve(spec),
-            contentDescription = contentDescription,
-            modifier = Modifier.fillMaxSize()
-        )
+        UnitImage(spec, soldierId, contentDescription, Modifier.fillMaxSize())
     }
 }
 
@@ -448,6 +445,8 @@ fun OrderOptionCard(
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
         )
     ) {
+        Column {
+            RealmBanner(order)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -486,6 +485,7 @@ fun OrderOptionCard(
             if (selected) {
                 StatusPill(text = "Activa", highlighted = true)
             }
+        }
         }
     }
 }

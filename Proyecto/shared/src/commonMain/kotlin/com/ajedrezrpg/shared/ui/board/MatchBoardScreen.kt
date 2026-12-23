@@ -1,6 +1,12 @@
 package com.ajedrezrpg.shared.ui.board
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import com.ajedrezrpg.shared.design.UnitImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,11 +64,13 @@ import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
 import com.ajedrezrpg.shared.design.BoardPalette
 import com.ajedrezrpg.shared.design.LocalHighContrast
 import com.ajedrezrpg.shared.design.LocalReducedMotion
+import com.ajedrezrpg.shared.design.LocalSoundController
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.PixelSprite
 import com.ajedrezrpg.shared.design.ScreenTopBar
 import com.ajedrezrpg.shared.design.SectionHeader
 import com.ajedrezrpg.shared.design.SoldierPortrait
+import com.ajedrezrpg.shared.design.SoundEffect
 import com.ajedrezrpg.shared.design.SpriteCatalog
 import com.ajedrezrpg.shared.design.StatusPill
 import com.ajedrezrpg.shared.domain.army.KingdomProfile
@@ -95,6 +103,7 @@ fun MatchBoardScreen(
 ) {
     val spacing = LocalSpacing.current
     val reducedMotion = LocalReducedMotion.current
+    val sound = LocalSoundController.current
     val canInteract = !aiThinking && outcome is GameOutcome.Ongoing && position.sideToMove == Side.WHITE
 
     var selectedSquareText by rememberSaveable(match.matchId) { mutableStateOf<String?>(null) }
@@ -112,6 +121,16 @@ fun MatchBoardScreen(
         promotionFromText = null
         promotionToText = null
         coordinateFeedback = null
+        if (match.revision > 0L) {
+            val effect = when {
+                outcome is GameOutcome.Checkmate || outcome is GameOutcome.VariantVictory -> SoundEffect.VICTORY
+                outcome is GameOutcome.Ongoing && outcome.inCheck -> SoundEffect.CHECK
+                match.moveHistory.lastOrNull()?.promotion != null -> SoundEffect.PROMOTION
+                match.moveHistory.lastOrNull()?.capturedPieceId != null -> SoundEffect.CAPTURE
+                else -> SoundEffect.MOVE
+            }
+            sound.play(effect)
+        }
     }
 
     val selectedSquare = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
@@ -188,126 +207,159 @@ fun MatchBoardScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.md)
-    ) {
-        ScreenTopBar(
-            title = match.scenario.title,
-            subtitle = match.scenario.subtitle,
-            onBack = onBack,
-            actionLabel = if (match.boardFlipped) "Vista propia" else "Girar tablero",
-            onAction = onToggleFlip
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWide = maxWidth >= 720.dp
+        val sideContent: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                MatchStatusCard(
+                    match = match,
+                    position = position,
+                    outcome = outcome,
+                    aiThinking = aiThinking,
+                    reducedMotion = reducedMotion,
+                    canInteract = canInteract,
+                    errorMessage = errorMessage,
+                    onClaimDraw = onClaimDraw,
+                    onRetryAi = onRetryAi
+                )
 
-        MatchStatusCard(
-            match = match,
-            position = position,
-            outcome = outcome,
-            aiThinking = aiThinking,
-            reducedMotion = reducedMotion,
-            canInteract = canInteract,
-            errorMessage = errorMessage,
-            onClaimDraw = onClaimDraw,
-            onRetryAi = onRetryAi
-        )
+                PieceInfoCard(
+                    kingdom = kingdom,
+                    selectedSquare = selectedSquare,
+                    selectedPiece = selectedPiece,
+                    onOpenSoldierDetail = onOpenSoldierDetail,
+                    onClearSelection = {
+                        selectedSquareText = null
+                        promotionFromText = null
+                        promotionToText = null
+                    }
+                )
 
-        MatchBoardGrid(
-            kingdom = kingdom,
-            position = position,
-            match = match,
-            lastMove = lastMove,
-            lastMoveCapture = lastMoveCapture,
-            selectedSquare = selectedSquare,
-            legalMovesByTarget = legalMovesByTarget,
-            checkSquare = checkSquare,
-            onSquareClick = ::chooseSquare
-        )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    AjedrezSecondaryButton(
+                        text = "Girar tablero",
+                        onClick = onToggleFlip,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("flip_board")
+                    )
+                    AjedrezSecondaryButton(
+                        text = if (showCoordinates) "Ocultar coordenadas" else "Selección por coordenadas",
+                        onClick = { showCoordinates = !showCoordinates },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("toggle_coordinate_picker")
+                    )
+                }
 
-        PieceInfoCard(
-            kingdom = kingdom,
-            selectedSquare = selectedSquare,
-            selectedPiece = selectedPiece,
-            onOpenSoldierDetail = onOpenSoldierDetail,
-            onClearSelection = {
-                selectedSquareText = null
-                promotionFromText = null
-                promotionToText = null
+                if (showCoordinates) {
+                    CoordinatePicker(
+                        originFile = originFile,
+                        originRank = originRank,
+                        destinationFile = destinationFile,
+                        destinationRank = destinationRank,
+                        canInteract = canInteract,
+                        feedback = coordinateFeedback,
+                        onOriginFile = { originFile = it },
+                        onOriginRank = { originRank = it },
+                        onDestinationFile = { destinationFile = it },
+                        onDestinationRank = { destinationRank = it },
+                        onApply = ::applyCoordinateMove
+                    )
+                }
+
+                AjedrezCard {
+                    Text(
+                        text = "Registro de la partida",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = lastMoveDescription(match, kingdom) ?: "Aún no hay jugadas registradas.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("last_move_text")
+                    )
+                    Text(
+                        text = "Jugadas: ${match.moveHistory.size} · Capturas propias: " +
+                            "${capturedCount(match, Side.WHITE)} · Capturas rivales: " +
+                            "${capturedCount(match, Side.BLACK)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Revisión de guardado: ${match.revision} · ID de partida: ${match.matchId}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    text = "Toca origen y destino para mover. Un toque selecciona la pieza para consultarla; " +
+                        "para abrir su ficha usa el botón \"Abrir ficha\" de la tarjeta de información.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-        )
+        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.md, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-            AjedrezSecondaryButton(
-                text = "Girar tablero",
-                onClick = onToggleFlip,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("flip_board")
+            ScreenTopBar(
+                title = match.scenario.title,
+                subtitle = match.scenario.subtitle,
+                onBack = onBack,
+                actionLabel = if (match.boardFlipped) "Vista propia" else "Girar tablero",
+                onAction = onToggleFlip
             )
-            AjedrezSecondaryButton(
-                text = if (showCoordinates) "Ocultar coordenadas" else "Selección por coordenadas",
-                onClick = { showCoordinates = !showCoordinates },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("toggle_coordinate_picker")
-            )
-        }
 
-        if (showCoordinates) {
-            CoordinatePicker(
-                originFile = originFile,
-                originRank = originRank,
-                destinationFile = destinationFile,
-                destinationRank = destinationRank,
-                canInteract = canInteract,
-                feedback = coordinateFeedback,
-                onOriginFile = { originFile = it },
-                onOriginRank = { originRank = it },
-                onDestinationFile = { destinationFile = it },
-                onDestinationRank = { destinationRank = it },
-                onApply = ::applyCoordinateMove
-            )
+            if (isWide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(modifier = Modifier.weight(1.1f)) {
+                        MatchBoardGrid(
+                            kingdom = kingdom,
+                            position = position,
+                            match = match,
+                            lastMove = lastMove,
+                            lastMoveCapture = lastMoveCapture,
+                            selectedSquare = selectedSquare,
+                            legalMovesByTarget = legalMovesByTarget,
+                            checkSquare = checkSquare,
+                            onSquareClick = ::chooseSquare
+                        )
+                    }
+                    Box(modifier = Modifier.weight(0.9f)) {
+                        sideContent()
+                    }
+                }
+            } else {
+                MatchBoardGrid(
+                    kingdom = kingdom,
+                    position = position,
+                    match = match,
+                    lastMove = lastMove,
+                    lastMoveCapture = lastMoveCapture,
+                    selectedSquare = selectedSquare,
+                    legalMovesByTarget = legalMovesByTarget,
+                    checkSquare = checkSquare,
+                    onSquareClick = ::chooseSquare
+                )
+                sideContent()
+            }
+            Spacer(Modifier.height(spacing.sm))
         }
-
-        AjedrezCard {
-            Text(
-                text = "Registro de la partida",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = lastMoveDescription(match, kingdom) ?: "Aún no hay jugadas registradas.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag("last_move_text")
-            )
-            Text(
-                text = "Jugadas: ${match.moveHistory.size} · Capturas propias: " +
-                    "${capturedCount(match, Side.WHITE)} · Capturas rivales: " +
-                    "${capturedCount(match, Side.BLACK)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "Revisión de guardado: ${match.revision} · ID de partida: ${match.matchId}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Text(
-            text = "Toca origen y destino para mover. Un toque selecciona la pieza para consultarla; " +
-                "para abrir su ficha usa el botón \"Abrir ficha\" de la tarjeta de información.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(spacing.sm))
     }
 
     val promotionFrom = promotionFromText?.let { Square.tryFromAlgebraic(it) }
@@ -475,12 +527,27 @@ internal fun MatchBoardGrid(
     selectedSquare: Square?,
     legalMovesByTarget: Map<Square, List<Move>>,
     checkSquare: Square?,
-    onSquareClick: (Square) -> Unit
+    onSquareClick: (Square) -> Unit,
+    blackArmy: KingdomProfile? = null
 ) {
     val spacing = LocalSpacing.current
     val rows = remember(match.boardFlipped) { displayedBoardRows(match.boardFlipped) }
     val fileLabels = remember(match.boardFlipped) { displayedFileLabels(match.boardFlipped) }
     val rankLabels = remember(match.boardFlipped) { displayedRankLabels(match.boardFlipped) }
+
+    val reduce = LocalReducedMotion.current
+    var previous by remember(match.matchId) { mutableStateOf(match.moveHistory.size) }
+    var step by remember(match.matchId, match.moveHistory.size, reduce) {
+        mutableStateOf(if (!reduce && lastMove != null && match.moveHistory.size == previous + 1) 0 else 6)
+    }
+    LaunchedEffect(match.matchId, match.moveHistory.size, reduce) {
+        previous = match.moveHistory.size
+        while (step < 6) {
+            kotlinx.coroutines.delay(32L)
+            step++
+        }
+    }
+    val moving = if (step < 6 && !reduce) lastMove else null
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val gridSize = boardGridSizeDp(maxWidth.value).dp
@@ -518,6 +585,7 @@ internal fun MatchBoardGrid(
                     rows.forEach { rowSquares ->
                         Row(
                             modifier = Modifier
+                                .zIndex(if (moving?.to?.rank == rowSquares.first().rank) 1f else 0f)
                                 .weight(1f)
                                 .fillMaxWidth()
                         ) {
@@ -525,7 +593,7 @@ internal fun MatchBoardGrid(
                                 val piece = position.board[square]
                                 val legalMoves = legalMovesByTarget[square].orEmpty()
                                 MatchSquare(
-                                    kingdom = kingdom,
+                                    kingdom = if (piece?.side == Side.BLACK && blackArmy != null) blackArmy else kingdom,
                                     square = square,
                                     piece = piece,
                                     isLightSquare = (square.file + square.rank) % 2 == 1,
@@ -536,8 +604,12 @@ internal fun MatchBoardGrid(
                                     isLegalCapture = legalMoves.isNotEmpty() &&
                                         (piece != null || legalMoves.any { it.isEnPassant }),
                                     isCheckSquare = checkSquare == square,
+                                    motion = moving?.takeIf { it.to == square },
+                                    direction = if (match.boardFlipped) -1 else 1,
+                                    frame = if (moving?.to == square) step else 0,
                                     onClick = { onSquareClick(square) },
                                     modifier = Modifier
+                                        .zIndex(if (moving?.to == square) 1f else 0f)
                                         .weight(1f)
                                         .fillMaxHeight()
                                 )
@@ -584,6 +656,9 @@ private fun MatchSquare(
     isLegalTarget: Boolean,
     isLegalCapture: Boolean,
     isCheckSquare: Boolean,
+    motion: Move?,
+    direction: Int,
+    frame: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -654,6 +729,8 @@ private fun MatchSquare(
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = description
+                this.selected = selected
+                if (isCheckSquare) liveRegion = LiveRegionMode.Polite
                 if (stateText.isNotEmpty()) stateDescription = stateText
             }
             .testTag("square_${square.algebraic}")
@@ -668,26 +745,32 @@ private fun MatchSquare(
 
         if (piece != null) {
             val spec = remember(kingdom, piece) { spriteSpecForPiece(kingdom, piece) }
-            PixelSprite(
-                resource = SpriteCatalog.resolve(spec),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(2.dp)
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(if (piece.side == Side.WHITE) Color(0xFFF7F1E1) else Color(0xFF1B1824))
-                    .border(
-                        width = 1.dp,
-                        color = if (piece.side == Side.WHITE) Color(0xFF1B1824) else Color(0xFFF7F1E1),
-                        shape = CircleShape
-                    )
-            )
+            val token = if (piece.side == Side.WHITE) CircleShape else RoundedCornerShape(1.dp)
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                if (motion != null) {
+                    val t = frame / 6f
+                    val hop = 4f * t * (1f - t)
+                    val distance = if (piece.kind == PieceKind.ROOK) 1f - t*t else 1f - t
+                    translationX = direction * (motion.from.file - motion.to.file) * size.width * distance
+                    translationY = direction * (motion.to.rank - motion.from.rank) * size.height * distance -
+                        size.height * hop * (if (piece.kind == PieceKind.KNIGHT) .32f else .055f)
+                    if (motion.promotion != null) {
+                        scaleX = 1f + .10f * hop
+                        scaleY = scaleX
+                    }
+                } else {
+                    translationX = 0f
+                    translationY = 0f
+                    scaleX = 1f
+                    scaleY = 1f
+                }
+            }) {
+                UnitImage(spec, piece.id.value, null, Modifier.fillMaxSize().padding(2.dp), frame)
+                Box(Modifier.align(Alignment.BottomEnd).padding(2.dp).size(10.dp)
+                    .clip(token)
+                    .background(if (piece.side == Side.WHITE) Color(0xFFFFF5DC) else Color(0xFF141123))
+                    .border(1.dp, if (piece.side == Side.WHITE) Color.Black else Color.White, token))
+            }
         }
 
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -815,6 +898,7 @@ internal fun PieceInfoCard(
         ) {
             SoldierPortrait(
                 spec = spriteSpec,
+                soldierId = selectedPiece.id.value,
                 size = 64.dp,
                 isLightSquare = (selectedSquare.file + selectedSquare.rank) % 2 == 1,
                 selected = true,

@@ -64,10 +64,10 @@ data class PieceDescription(
 
 fun describePiece(kingdom: KingdomProfile, piece: ChessPiece): PieceDescription {
     val classLabel = "${piece.kind.toSoldierClass().soldierTitle} (${piece.kind.spanishName})"
-    return if (piece.side == Side.WHITE) {
+    return if (piece.side == Side.WHITE || (piece.id.value.startsWith("BLACK") && kingdom.soldierById(piece.id.value) != null)) {
         val soldier = kingdom.soldierById(piece.id.value)
         PieceDescription(
-            sideLabel = "Tu ejército",
+            sideLabel = if (piece.id.value.startsWith("BLACK")) "Negras" else if (piece.id.value.startsWith("WHITE")) "Blancas" else "Tu ejército",
             kindLabel = classLabel,
             characterName = soldier?.name ?: "Soldado",
             summary = soldier?.baseClass?.roleSummary
@@ -85,7 +85,7 @@ fun describePiece(kingdom: KingdomProfile, piece: ChessPiece): PieceDescription 
 
 fun spriteSpecForPiece(kingdom: KingdomProfile, piece: ChessPiece): SoldierSpriteSpec {
     val soldierClass = piece.kind.toSoldierClass()
-    return if (piece.side == Side.WHITE) {
+    return if (piece.side == Side.WHITE || (piece.id.value.startsWith("BLACK") && kingdom.soldierById(piece.id.value) != null)) {
         val armor = kingdom.soldierById(piece.id.value)
             ?.appearanceFor(soldierClass)
             ?.armorStyle

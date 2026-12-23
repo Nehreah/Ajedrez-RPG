@@ -69,6 +69,7 @@ fun CampaignOverviewScreen(
             onBack = onBack
         )
 
+        com.ajedrezrpg.shared.design.RealmBanner(kingdom.order)
         AjedrezCard(highlighted = campaign != null) {
             Text(
                 text = "Campaña de cuatro capítulos",

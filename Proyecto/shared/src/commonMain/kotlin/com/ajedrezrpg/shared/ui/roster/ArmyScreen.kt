@@ -19,6 +19,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.ajedrezrpg.shared.design.RealmBanner
+import com.ajedrezrpg.shared.design.FounderFace
+import com.ajedrezrpg.shared.design.hasFounderFace
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +66,7 @@ fun ArmyScreen(
     onOpenMatchSetup: () -> Unit,
     onOpenCampaign: () -> Unit,
     onOpenBarracks: () -> Unit,
+    onOpenDungeon: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
@@ -80,11 +85,12 @@ fun ArmyScreen(
     ) {
         ScreenTopBar(
             title = kingdom.name,
-            subtitle = "Paso 3 de 3 · Ejército de ${kingdom.soldiers.size} soldados",
+            subtitle = "Ejército de ${kingdom.soldiers.size} soldados",
             actionLabel = "Ajustes",
             onAction = onOpenSettings
         )
 
+        RealmBanner(kingdom.order)
         AjedrezCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -128,6 +134,11 @@ fun ArmyScreen(
                 .testTag("open_campaign")
         )
 
+        if (onOpenDungeon != null) {
+            AjedrezSecondaryButton("Mazmorras · Ahorcado", onOpenDungeon,
+                Modifier.fillMaxWidth().testTag("open_dungeon"))
+        }
+
         AjedrezSecondaryButton(
             text = "Cuartel · recursos y memoria",
             onClick = onOpenBarracks,
@@ -143,13 +154,17 @@ fun ArmyScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
-                SoldierPortrait(
-                    spec = selectedSoldier.spriteSpecFor(kingdom.order),
-                    size = 92.dp,
-                    isLightSquare = previewOnLightSquare,
-                    selected = true,
-                    contentDescription = "${selectedSoldier.name}, ${selectedSoldier.baseClass.soldierTitle} (${selectedSoldier.baseClass.chessName}), ${kingdom.order.displayName}"
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    FounderFace(selectedSoldier, 92.dp)
+                    SoldierPortrait(
+                        spec = selectedSoldier.spriteSpecFor(kingdom.order),
+                        soldierId = selectedSoldier.id,
+                        size = 92.dp,
+                        isLightSquare = previewOnLightSquare,
+                        selected = true,
+                        contentDescription = "${selectedSoldier.name}, ${selectedSoldier.baseClass.soldierTitle} (${selectedSoldier.baseClass.chessName}), ${kingdom.order.displayName}"
+                    )
+                }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -160,7 +175,7 @@ fun ArmyScreen(
                     ) {
                         StatusPill(text = selectedSoldier.startingSquare.uppercase(), highlighted = true)
                         if (selectedSoldier.isReferenceCharacter) {
-                            StatusPill(text = "Referencia")
+                            StatusPill(text = "Fundadora")
                         }
                         SoldierEmblemBadge(emblem = selectedSoldier.emblem)
                     }
@@ -175,7 +190,7 @@ fun ArmyScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Equipo: ${selectedSoldier.appearanceFor(selectedSoldier.baseClass).armorStyle.displayName} · ID: ${selectedSoldier.id}",
+                        text = "Equipo: ${selectedSoldier.appearanceFor(selectedSoldier.baseClass).armorStyle.displayName}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -252,7 +267,8 @@ private fun SoldierGridSection(
 ) {
     val spacing = LocalSpacing.current
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        soldiers.chunked(2).forEachIndexed { rowIndex, rowItems ->
+        val columns = if (LocalDensity.current.fontScale >= 1.25f) 1 else 2
+        soldiers.chunked(columns).forEachIndexed { rowIndex, rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs)
@@ -274,7 +290,7 @@ private fun SoldierGridSection(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (rowItems.size == 1) {
+                if (rowItems.size == 1 && columns == 2) {
                     Spacer(Modifier.weight(1f))
                 }
             }
@@ -321,7 +337,9 @@ private fun SoldierRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
-            SoldierPortrait(
+            if (hasFounderFace(soldier.id)) {
+                FounderFace(soldier, 44.dp)
+            } else SoldierPortrait(
                 spec = soldier.spriteSpecFor(order),
                 size = 44.dp,
                 isLightSquare = isLightSquare,

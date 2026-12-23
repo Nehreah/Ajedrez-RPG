@@ -30,9 +30,9 @@ Guardar la apariencia por ID de soldado y clase, separada de las reglas. Ejemplo
 |---|---|---|
 | Primera demostración en teléfono | 0–3 | Elegir orden, nombrar un peón, moverlo legalmente y reanudar tras cerrar la aplicación |
 | Alfa de campaña | 4–5 | Terminar cuatro batallas, conservar pérdidas, registrar hazañas y reconstruir el ejército |
-| Beta local | 6–8 | Resolver los casos de cautivos, desafiar a otra persona y reconocer cada orden en la interfaz terminada |
+| Beta local | 6–8 | Resolver los casos de cautivos, jugar por Bluetooth o Wi-Fi LAN y reconocer cada orden en la interfaz terminada |
 | Versión 1.0 | 9 | Instalar, actualizar, restaurar una copia y completar todo el recorrido sin red |
-| Extensiones independientes | 10 | Dos dispositivos y, después, otros destinos de publicación |
+| Extensiones independientes | 10 | Otros destinos de publicación |
 
 Cada fase termina con una compilación reproducible, pruebas pertinentes, evidencia visual cuando cambia la interfaz y una etiqueta de Git. Resolver los fallos que impidan cumplir su criterio antes de abrir otra fase.
 
@@ -90,7 +90,7 @@ Usar com.android.application en androidApp y com.android.kotlin.multiplatform.li
 | Registro | Invariante |
 |---|---|
 | Reino y soldado | ID permanente, nombre editable, orden, apariencia, personalidad y clase base. Un cambio de nombre no rompe una rivalidad. |
-| Formación | Asocia soldado con casilla inicial. Impide repetir ID, incluso si hay dos perfiles locales. |
+| Formación | Asocia soldado con casilla inicial. Impide repetir ID, incluso si hay dos reinos con los mismos identificadores. |
 | Expedición | Guarda versión de campaña, participantes, bajas, promociones y capítulo. Una expedición activa por perfil en 1.0. |
 | Partida y jugada | Posición inicial, bando, enroques, captura al paso, contadores, mapa casilla–ID, secuencia y resultado. Conservar historial para repetición y crónicas. |
 | Cautivo y juicio | ID enemigo, captor, partida, versión de palabra, letras y decisión. Una resolución por caso. |
@@ -174,20 +174,21 @@ Cada batalla inicia en las casillas de origen de los supervivientes. Los huecos 
 
 ### Fase 6 · Mazmorras y ahorcado
 
-1. Convertir capturas enemigas confirmadas en expedientes. Mostrar quién hizo la captura y en qué partida. El rey derrotado por mate no cuenta como una captura.
-2. Desde el reino, abrir un caso y resolver una palabra relacionada con el personaje. Catálogo español local con Ñ distinta, vocales con o sin tilde equivalentes, letras repetidas sin penalización adicional y espacios visibles.
-3. Presentar intentos restantes con texto y símbolos. Propuesta narrativa para validar con el autor: acierto concede indulto, agotar intentos registra la sentencia de ejecución solo en la crónica, sin representación visual. Sin recursos ni bonificaciones asociadas a la sentencia.
+1. Al cerrar un capítulo sin repetición, convertir capturas enemigas en expedientes persistentes en Room v5. Mostrar quién hizo la captura y en qué partida. El rey derrotado por mate no cuenta como una captura.
+2. Desde Ejército → Mazmorras, abrir un caso y resolver una palabra relacionada con el personaje. Catálogo español local con Ñ distinta, vocales con o sin tilde equivalentes, letras repetidas sin penalización adicional y espacios visibles.
+3. Presentar intentos restantes con texto y símbolos. El acierto concede indulto, agotar intentos registra la sentencia de ejecución solo en la crónica, sin representación visual. Sin recursos ni bonificaciones asociadas a la sentencia.
 4. Persistir la palabra, las letras y los intentos. Impedir cambiar de palabra al reiniciar o duplicar una resolución. Permitir salir y continuar más tarde.
 
 **Salida.** Probar una palabra con Ñ, otra con tilde, letra repetida, cierre en el último intento y doble pulsación. Terminar la campaña sin abrir este modo y comprobar que los casos quedan disponibles.
 
-### Fase 7 · Duelos entre amigos
+### Fase 7 · Duelos entre amigos por Bluetooth o Wi-Fi LAN
 
-- Dos perfiles locales con ejércitos personalizados en el mismo teléfono. Alternar orientación, mostrar entrega de turno opcional y permitir revisar distintivos. Una discordancia de colores se resuelve con base sólida frente a base rayada.
-- Utilizar ajedrez convencional con formación reglamentaria. Los reconocimientos son cosméticos. Registrar rivalidades entre ID de personajes y mostrar el encuentro previo.
-- Para llevar el ejército de otro teléfono sin servidor, exportar una ficha de invitado mediante el selector de archivos. Solo nombres visibles, clase, identificadores públicos, insignias y referencias a recursos incluidos. Validar tamaño, versión, clases y duplicados. No importar código, rutas, imágenes externas o saldos. Marcar invitado como copia de exhibición.
+- Dos teléfonos Android, cada uno con su ejército. Desde Ejército → Jugar una partida → Buscar rivales, elegir Bluetooth clásico emparejado o TCP por Wi-Fi LAN. Sin servidor externo ni intercambio de archivos.
+- Crear sala con blancas o unirse con negras. Código temporal compartido en persona. En LAN introducir IPv4, en Bluetooth elegir un dispositivo emparejado. Solicitar permisos solo al elegir el transporte.
+- Intercambiar las identidades visibles y el aspecto de las 16 unidades de cada bando. Separar los ID. Conservar reglas clásicas y validar en ambos extremos turno, revisión, legalidad, promoción, mate y tablas. No ejecutar IA ni alterar bajas o recursos de campaña.
+- Abrir sockets solo al crear, unirse o reconectar. Limitar la espera a 120 segundos. Cerrar al salir o minimizar y pausar al desconectar. Reconectar mientras se conserva la sala, comparar historiales y recuperar una acción pendiente. Las rivalidades persistentes quedan para una revisión posterior.
 
-**Salida.** Importar dos compañías del mismo estilo, terminar una partida y comprobar distinción de bandos y ausencia de bajas persistentes. La copia de invitado no sincroniza resultados con el otro teléfono.
+**Salida.** Compilar y ejecutar las pruebas de docs/FASE_7.md en dos equipos con ambos transportes, permisos denegados, pérdida de enlace durante promoción y cierre sin duplicados. No cerrar la fase hasta validar los dos medios.
 
 ### Fase 8 · Acabado artístico y accesibilidad
 
@@ -220,12 +221,12 @@ La producción artística comienza en la fase 1. Aquí se completa la revisión 
 
 **Salida.** Cero fallos conocidos que corrompan progreso, permitan jugadas ilegales o bloqueen la campaña. Dos recorridos completos, uno sin red y otro después de actualizar. Mantener publicación manual separada de la compilación.
 
-### Fase 10 · Después de la primera versión
+### Fase 10 · Después de la primera versión (DESACTIVADA)
 
-1. Duelo entre dos dispositivos en red local. Protocolo versionado, validación independiente de movimientos, número de turno, reconexión y rechazo de duplicados. Probar pérdida de conexión durante promoción.
-2. Evaluar Bluetooth con dos equipos físicos, permisos y reconexiones. Mantener el modo en un solo dispositivo aunque fallen los enlaces.
-3. Preparar escritorio si hay demanda. Después evaluar iOS y su entorno de compilación. No prometer compatibilidad por compartir código hasta probar ventanas, guardado y entrada en cada destino.
-4. Posponer juego remoto, clasificación global y servidores hasta definir identidad, moderación y coste de operación. Mantener solo ajedrez y ahorcado en el alcance actual.
+> **Estado:** desactivada para la versión 1.0 (`FeatureFlags.PHASE_10_ENABLED = false`). Solo se reactivará de forma manual por la persona usuaria.
+
+1. Preparar escritorio si hay demanda. Después evaluar iOS y su entorno de compilación. No prometer compatibilidad por compartir código hasta probar ventanas, guardado y entrada en cada destino.
+2. Posponer juego remoto, clasificación global y servidores hasta definir identidad, moderación y coste de operación. Mantener solo ajedrez y ahorcado en el alcance actual.
 
 ## 4. Trabajo desde el PC
 

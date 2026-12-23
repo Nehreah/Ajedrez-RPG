@@ -1,0 +1,112 @@
+<!doctype html><html lang="es"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Ajedrez RPG simple · Ejército</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f8eedf;background:#100f19;font:16px/1.5 system-ui}main{max-width:980px;margin:auto;padding:20px 16px}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}select,button,a{color:inherit;font:inherit;border:1px solid #645474;background:#221f30;padding:10px;border-radius:8px;min-height:44px}a{text-decoration:none}button,select{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid white}#land{aspect-ratio:6.1;background-size:100% 400%;margin:20px 0 12px;border-radius:10px;background-image:url(Proyecto/shared/src/commonMain/composeResources/drawable/realm_views.png)}h1,h2{font-family:Georgia;font-weight:400;margin:0;line-height:1.15}h1{font-size:clamp(24px,4vw,40px)}h2{font-size:34px}small{font-size:12px;color:#e7c287;letter-spacing:.08em}:is(#strip,#officers){display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:20px 0}:is(#strip,#officers) button{padding:4px;font-size:14px}button[aria-pressed=true]{border-color:#ffd686;box-shadow:0 0 0 1px #ffd686}canvas{display:block;width:100%;image-rendering:pixelated;border-radius:5px}article{display:grid;grid-template-columns:1.1fr 2fr 1fr;gap:20px;background:#201d2e;align-items:center;padding:18px;border-radius:12px}p{color:#d4cde1;margin:8px 0 15px}.sprite{background:#998d89;padding:8px;border-radius:8px}#sample{display:grid;grid-template-columns:repeat(8,1fr);margin:18px 0}#sample canvas{background:#d8ceb8;border-radius:0}#sample canvas:nth-child(even){background:#4b435c}#sample.contrast canvas{background:#f0ead8}#sample.contrast canvas:nth-child(even){background:#282235}label{display:flex;align-items:center;gap:6px}input{width:20px;height:20px}@media(max-width:650px){:is(#strip,#officers){grid-template-columns:repeat(4,1fr)}article{grid-template-columns:1fr 1fr;gap:10px}article div{grid-column:1/3;grid-row:2}article .sprite{grid-row:1;grid-column:2}#land{aspect-ratio:4;background-size:150% 400%}main{padding:12px}select{max-width:100%}}
+
+h3{font:500 17px Georgia;color:#f4cd8e;margin:16px 0 8px}
+:is(#strip,#officers){margin:0 0 16px}
+#sample canvas:nth-child(n+9):nth-child(odd){background:#4b435c}
+#sample canvas:nth-child(n+9):nth-child(even){background:#d8ceb8}
+#sample.contrast canvas:nth-child(n+9):nth-child(odd){background:#282235}
+#sample.contrast canvas:nth-child(n+9):nth-child(even){background:#f0ead8}
+
+#poses{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0}
+#poses button{padding:2px;background:#635871;font-size:13px}
+#poses button[aria-pressed=true]{background:#393250}
+@media(max-width:380px){#poses{gap:3px}#poses button{font-size:11px}}
+</style>
+<main><header><h1>Ajedrez RPG simple</h1><a href="INICIO.html">Plan de desarrollo</a></header><div id="land"></div>
+<div class="row"><small>EJÉRCITO FUNDADOR</small><select id="order" aria-label="Orden"><option>Vigilia de Ónice</option><option>Caballeros del Alba</option><option>Guardia de la Raíz</option><option>Jinetes del Astrolabio</option></select></div>
+<h3>Primera línea</h3><div id="strip"></div><h3>Oficiales</h3><div id="officers"></div><article><canvas id="face" width=431 height=431></canvas><div aria-live="polite"><small id="rank"></small><h2 id="name"></h2><p id="bio"></p><select aria-label="Armadura del soldado" id="gear"><option>De campaña</option><option>De gala</option></select></div><div class="sprite"><canvas id="hero" width=32 height=32></canvas></div></article>
+<section aria-label="Animación del soldado">
+<div class="row"><h3>Secuencia de marcha</h3><button id="play" disabled>Reproducir una vez</button></div>
+<div id="poses"></div>
+<div class="row"><label>Velocidad<select id="speed"><option value="32">Normal</option><option value="140" selected>Lenta</option></select></label>
+<label><input type="checkbox" id="reduce">Movimiento reducido</label></div>
+</section><div id="sample"></div><label><input type="checkbox" id="contrast">Casillas de alto contraste</label><p>Vista previa del arte. Los cambios de equipo solo duran mientras esta página esté abierta.</p></main>
+<script>
+const team=[["Teo", "a2", "Molino Viejo", "Guarda el extremo oeste y avanza paso a paso sin perder la línea."], ["Vera", "b2", "Aldea del Arroyo", "Prefiere cubrir a sus compañeros antes que arriesgar un flanco."], ["Roco", "c2", "Herrería Alta", "Mantiene alto el ánimo de la guardia en las marchas largas."], ["Clara", "d2", "Jardín de Pizarra", "Forma el muro central junto a Mara desde el primer turno."], ["Mara", "e2", "Barrio de los Talleres", "Soldado raso de referencia del reino. Sueña con ganar una insignia en la línea del frente."], ["Hugo", "f2", "Ribera Sur", "Revisa correas, hebillas y provisiones antes de cada formación."], ["Noa", "g2", "Mercado del Viento", "Observa cómo luchan las órdenes rivales para aprender nuevas posturas."], ["Dario", "h2", "Puesto del Este", "Cierra la fila en el ala derecha y no retrocede ni un paso."], ["Bram", "a1", "Canteras Bajas", "Sostiene el flanco izquierdo con escudo rectangular de cuerpo entero."], ["Gael", "b1", "Prados de Ceniza", "Conduce a su montura por saltos inesperados tras las líneas enemigas."], ["Nilo", "c1", "Claustro Gris", "Controla las diagonales oscuras con su asta larga equilibrada."], ["Iria", "d1", "Puente de Cal", "Lee los huecos del tablero antes que el resto y ordena las cargas."], ["Alder", "e1", "Ciudadela del Norte", "Guía la formación desde el centro y recuerda el nombre de cada recluta."], ["Sora", "f1", "Mirador del Alba", "Cubre las líneas claras y protege el avance del centro."], ["Lina", "g1", "Senda de Piedra", "Explora flancos cerrados y prepara ataques dobles junto a los lanceros."], ["Tessa", "h1", "Torre del Farol", "Vigila las columnas abiertas y coordina el enroque con Alder."]];
+
+const q=id=>document.getElementById(id), gear=Array(16).fill(0),buttons=[];
+const orders=['onice','alba','raiz','astro'],roles=['pesado','jinete','lancero','reina','rey','lancero','jinete','pesado'];
+const titles=['Guardia pesada','Jinete','Lancero','Reina','Rey','Lancera','Jinete','Guardia pesada'];
+let chosen=4;
+const src=n=>'Proyecto/shared/src/commonMain/composeResources/drawable/'+n+'.png';
+const uniform=(i,o,g)=>orders[o]+'_'+roles[i-8]+'_'+(g?'gala':'campana');
+const files=new Set(['line_faces','officer_faces','line_units','march_units']);
+for(let o=0;o<4;o++)for(let i=8;i<16;i++)for(let g=0;g<2;g++)files.add(uniform(i,o,g));
+const art={};
+Promise.all([...files].map(n=>new Promise((ok,err)=>{
+ const im=art[n]=new Image();im.onload=()=>ok();im.onerror=err;im.src=src(n);
+}))).then(()=>{
+ function portrait(canvas,i){
+  const im=art[i<8?'line_faces':'officer_faces'],w=Math.floor(im.width/4),h=Math.floor(im.height/2);
+  canvas.getContext('2d').drawImage(im,i%4*w+6,Math.floor(i%8/4)*h+6,w-12,h-12,0,0,canvas.width,canvas.height);
+ }
+ let timer;
+ const poses=[];
+ function show(frame){
+  const ctx=q('hero').getContext('2d');
+  ctx.clearRect(0,0,32,32);
+  ctx.drawImage(poses[frame].canvas,0,0);
+  poses.forEach(({button},i)=>button.setAttribute('aria-pressed',String(i===frame)));
+  q('hero').setAttribute('aria-label',team[chosen][0]+(frame?' · Pose '+frame:' · Reposo'));
+ }
+ function stop(){clearTimeout(timer);show(0)}
+ for(let f=0;f<=5;f++){
+  const button=document.createElement('button'),canvas=document.createElement('canvas');
+  canvas.width=canvas.height=32;button.append(canvas,f?'Pose '+f:'Reposo');
+  button.onclick=()=>{clearTimeout(timer);show(f)};
+  poses.push({button,canvas});q('poses').append(button);
+ }
+ const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+ q('reduce').checked=preference.matches;
+ function applyMotion(){stop();q('play').disabled=q('reduce').checked}
+ q('reduce').onchange=applyMotion;
+ preference.addEventListener?.('change',e=>{q('reduce').checked=e.matches;applyMotion()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+ q('play').onclick=()=>{
+  stop();
+  if(q('reduce').checked)return;
+  let f=0;
+  const advance=()=>{
+   if(++f>5){stop();return}
+   show(f);timer=setTimeout(advance,Number(q('speed').value));
+  };
+  timer=setTimeout(advance,Number(q('speed').value));
+ };
+ function paint(){
+  const o=q('order').selectedIndex,me=team[chosen];
+  q('land').style.backgroundPosition='65% '+o*100/3+'%';
+  q('name').textContent=me[0];q('rank').textContent=me[1].toUpperCase()+' · '+(chosen<8?'Infantería':titles[chosen-8])+' · '+me[2];
+  q('bio').textContent=me[3];portrait(q('face'),chosen);q('gear').selectedIndex=gear[chosen];
+  team.forEach((s,i)=>{
+   buttons[i].setAttribute('aria-pressed',String(chosen===i));
+   function draw(c){
+    const a=c.getContext('2d');a.clearRect(0,0,32,32);
+    if(i<8)a.drawImage(art.line_units,i*32,(o*2+gear[i])*32,32,32,0,0,32,32);
+    else a.drawImage(art[uniform(i,o,gear[i])],0,0);
+    c.setAttribute('aria-label',s[0]+', '+s[1]+(gear[i]?', de gala':', de campaña'));
+   }
+   draw(q('sample').children[i]);if(i===chosen){
+    draw(poses[0].canvas);
+    const col=i<8?6+i:[2,1,3,4,5,3,1,2][i-8];
+    for(let f=1;f<=5;f++){
+     const ctx=poses[f].canvas.getContext('2d');
+     ctx.clearRect(0,0,32,32);
+     ctx.drawImage(art.march_units,col*32,((o*2+gear[i])*5+f-1)*32,32,32,0,0,32,32);
+    }
+    applyMotion();
+   }
+  });
+ }
+ team.forEach((m,i)=>{
+  const b=document.createElement('button'),c=document.createElement('canvas');
+  c.width=c.height=128;portrait(c,i);b.append(c,m[0]);buttons.push(b);
+  b.onclick=()=>{chosen=i;paint()};q(i<8?'strip':'officers').append(b);
+  const tile=document.createElement('canvas');tile.width=tile.height=32;q('sample').append(tile);
+ });
+ q('order').onchange=paint;q('gear').onchange=()=>{gear[chosen]=q('gear').selectedIndex;paint()};
+ q('contrast').onchange=()=>q('sample').classList.toggle('contrast',q('contrast').checked);
+ paint();
+}).catch(e=>{q('bio').textContent='No se pudo mostrar el ejército. Comprueba los archivos de la galería.';console.error(e)});
+</script></html>

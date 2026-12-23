@@ -1,6 +1,8 @@
 package com.ajedrezrpg.shared.ui.campaign
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -180,134 +182,167 @@ fun CampaignBoardScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.md)
-    ) {
-        ScreenTopBar(
-            title = "Capítulo ${chapter.roman} · ${chapter.title}",
-            subtitle = chapter.subtitle,
-            onBack = onBack,
-            actionLabel = if (battle.boardFlipped) "Vista propia" else "Girar tablero",
-            onAction = onToggleFlip
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWide = maxWidth >= 720.dp
+        val sideContent: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                CampaignStatusCard(
+                    campaign = campaign,
+                    position = position,
+                    outcome = outcome,
+                    aiThinking = aiThinking,
+                    reducedMotion = reducedMotion,
+                    canInteract = canInteract,
+                    errorMessage = errorMessage,
+                    onClaimDraw = onClaimDraw,
+                    onRetryAi = onRetryAi,
+                    onNextChapter = onNextChapter,
+                    onRetryChapter = onRetryChapter,
+                    onBack = onBack
+                )
 
-        CampaignStatusCard(
-            campaign = campaign,
-            position = position,
-            outcome = outcome,
-            aiThinking = aiThinking,
-            reducedMotion = reducedMotion,
-            canInteract = canInteract,
-            errorMessage = errorMessage,
-            onClaimDraw = onClaimDraw,
-            onRetryAi = onRetryAi,
-            onNextChapter = onNextChapter,
-            onRetryChapter = onRetryChapter,
-            onBack = onBack
-        )
+                CampaignProgressCard(campaign = campaign)
 
-        CampaignProgressCard(campaign = campaign)
+                PieceInfoCard(
+                    kingdom = kingdom,
+                    selectedSquare = selectedSquare,
+                    selectedPiece = selectedPiece,
+                    onOpenSoldierDetail = onOpenSoldierDetail,
+                    onClearSelection = {
+                        selectedSquareText = null
+                        promotionFromText = null
+                        promotionToText = null
+                    }
+                )
 
-        MatchBoardGrid(
-            kingdom = kingdom,
-            position = position,
-            match = battle,
-            lastMove = lastMove,
-            lastMoveCapture = lastMoveCapture,
-            selectedSquare = selectedSquare,
-            legalMovesByTarget = legalMovesByTarget,
-            checkSquare = checkSquare,
-            onSquareClick = ::chooseSquare
-        )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    AjedrezSecondaryButton(
+                        text = "Girar tablero",
+                        onClick = onToggleFlip,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("campaign_flip_board")
+                    )
+                    AjedrezSecondaryButton(
+                        text = if (showCoordinates) "Ocultar coordenadas" else "Selección por coordenadas",
+                        onClick = { showCoordinates = !showCoordinates },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("campaign_toggle_coordinate_picker")
+                    )
+                }
 
-        PieceInfoCard(
-            kingdom = kingdom,
-            selectedSquare = selectedSquare,
-            selectedPiece = selectedPiece,
-            onOpenSoldierDetail = onOpenSoldierDetail,
-            onClearSelection = {
-                selectedSquareText = null
-                promotionFromText = null
-                promotionToText = null
+                if (showCoordinates) {
+                    CoordinatePicker(
+                        originFile = originFile,
+                        originRank = originRank,
+                        destinationFile = destinationFile,
+                        destinationRank = destinationRank,
+                        canInteract = canInteract,
+                        feedback = coordinateFeedback,
+                        onOriginFile = { originFile = it },
+                        onOriginRank = { originRank = it },
+                        onDestinationFile = { destinationFile = it },
+                        onDestinationRank = { destinationRank = it },
+                        onApply = ::applyCoordinateMove
+                    )
+                }
+
+                AjedrezCard {
+                    Text(
+                        text = "Diario de la expedición",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = lastMoveDescription(battle, kingdom) ?: "Aún no hay jugadas en este capítulo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("campaign_last_move_text")
+                    )
+                    Text(
+                        text = "Jugadas del capítulo: ${battle.moveHistory.size} · Capturas propias: " +
+                            "${capturedCount(battle, Side.WHITE)} · Capturas rivales: " +
+                            "${capturedCount(battle, Side.BLACK)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Capítulo superado: ${campaign.completedChapters.size}/4 · " +
+                            "Prisioneros totales: ${campaign.prisoners.size} · " +
+                            "Revisión: ${campaign.revision} · Batalla: ${battle.matchId}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    text = "Toca origen y destino para mover. Cada jugada se guarda antes de confirmar el " +
+                        "estado en pantalla; si cierras la app durante el turno rival, se reanudará el cálculo " +
+                        "de esa misma revisión.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-        )
+        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.md, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-            AjedrezSecondaryButton(
-                text = "Girar tablero",
-                onClick = onToggleFlip,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("campaign_flip_board")
+            ScreenTopBar(
+                title = "Capítulo ${chapter.roman} · ${chapter.title}",
+                subtitle = chapter.subtitle,
+                onBack = onBack,
+                actionLabel = if (battle.boardFlipped) "Vista propia" else "Girar tablero",
+                onAction = onToggleFlip
             )
-            AjedrezSecondaryButton(
-                text = if (showCoordinates) "Ocultar coordenadas" else "Selección por coordenadas",
-                onClick = { showCoordinates = !showCoordinates },
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("campaign_toggle_coordinate_picker")
-            )
-        }
 
-        if (showCoordinates) {
-            CoordinatePicker(
-                originFile = originFile,
-                originRank = originRank,
-                destinationFile = destinationFile,
-                destinationRank = destinationRank,
-                canInteract = canInteract,
-                feedback = coordinateFeedback,
-                onOriginFile = { originFile = it },
-                onOriginRank = { originRank = it },
-                onDestinationFile = { destinationFile = it },
-                onDestinationRank = { destinationRank = it },
-                onApply = ::applyCoordinateMove
-            )
+            if (isWide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(modifier = Modifier.weight(1.1f)) {
+                        MatchBoardGrid(
+                            kingdom = kingdom,
+                            position = position,
+                            match = battle,
+                            lastMove = lastMove,
+                            lastMoveCapture = lastMoveCapture,
+                            selectedSquare = selectedSquare,
+                            legalMovesByTarget = legalMovesByTarget,
+                            checkSquare = checkSquare,
+                            onSquareClick = ::chooseSquare
+                        )
+                    }
+                    Box(modifier = Modifier.weight(0.9f)) {
+                        sideContent()
+                    }
+                }
+            } else {
+                MatchBoardGrid(
+                    kingdom = kingdom,
+                    position = position,
+                    match = battle,
+                    lastMove = lastMove,
+                    lastMoveCapture = lastMoveCapture,
+                    selectedSquare = selectedSquare,
+                    legalMovesByTarget = legalMovesByTarget,
+                    checkSquare = checkSquare,
+                    onSquareClick = ::chooseSquare
+                )
+                sideContent()
+            }
+            Spacer(Modifier.height(spacing.sm))
         }
-
-        AjedrezCard {
-            Text(
-                text = "Diario de la expedición",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = lastMoveDescription(battle, kingdom) ?: "Aún no hay jugadas en este capítulo.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag("campaign_last_move_text")
-            )
-            Text(
-                text = "Jugadas del capítulo: ${battle.moveHistory.size} · Capturas propias: " +
-                    "${capturedCount(battle, Side.WHITE)} · Capturas rivales: " +
-                    "${capturedCount(battle, Side.BLACK)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "Capítulo superado: ${campaign.completedChapters.size}/4 · " +
-                    "Prisioneros totales: ${campaign.prisoners.size} · " +
-                    "Revisión: ${campaign.revision} · Batalla: ${battle.matchId}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Text(
-            text = "Toca origen y destino para mover. Cada jugada se guarda antes de confirmar el " +
-                "estado en pantalla; si cierras la app durante el turno rival, se reanudará el cálculo " +
-                "de esa misma revisión.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(spacing.sm))
     }
 
     val promotionFrom = promotionFromText?.let { Square.tryFromAlgebraic(it) }

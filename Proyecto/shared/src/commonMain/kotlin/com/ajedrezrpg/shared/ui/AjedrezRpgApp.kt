@@ -15,7 +15,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import com.ajedrezrpg.shared.design.LocalSoundController
+import com.ajedrezrpg.shared.design.NoOpSoundController
+import com.ajedrezrpg.shared.design.SoundController
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,6 +65,11 @@ fun AjedrezRpgApp(
     matchRepository: MatchRepository = remember { InMemoryMatchRepository() },
     campaignRepository: CampaignRepository = remember { InMemoryCampaignRepository() },
     progressionRepository: ProgressionRepository = remember { InMemoryProgressionRepository() },
+    soundController: SoundController = NoOpSoundController,
+    onRequestExportBackup: ((String) -> Unit)? = null,
+    onRequestImportBackup: (((String) -> Unit) -> Unit)? = null,
+    handleBack: @Composable (() -> Unit) -> Unit = { _ -> },
+    duelScreen: (@Composable (com.ajedrezrpg.shared.domain.army.KingdomProfile, () -> Unit) -> Unit)? = null,
     clockMs: () -> Long = { 0L }
 ) {
     val scope = rememberCoroutineScope()
@@ -88,6 +97,14 @@ fun AjedrezRpgApp(
 
     val state by stateHolder.state.collectAsState()
 
+    LaunchedEffect(soundController, state.preferences.sfxVolume, state.preferences.musicVolume) {
+        soundController.updateVolumes(
+            sfxVolume = state.preferences.sfxVolume,
+            musicVolume = state.preferences.musicVolume
+        )
+    }
+
+    CompositionLocalProvider(LocalSoundController provides soundController) {
     AjedrezRpgTheme(
         darkTheme = state.preferences.darkTheme,
         order = state.activeOrder,
@@ -144,7 +161,12 @@ fun AjedrezRpgApp(
                             AppRoute.Army -> {
                                 val kingdom = state.kingdom
                                 if (kingdom != null) {
-                                    ArmyScreen(
+                                    val cases = campaignRepository as? com.ajedrezrpg.shared.domain.words.CaptiveStore
+                                    val dungeon = remember { androidx.compose.runtime.mutableStateOf(false) }
+                                    if (dungeon.value && cases != null) {
+                                        com.ajedrezrpg.shared.ui.captives.DungeonScreen(cases, { dungeon.value = false }, handleBack)
+                                    } else ArmyScreen(
+                                        onOpenDungeon = if (cases == null) null else ({ dungeon.value = true }),
                                         kingdom = kingdom,
                                         selectedSoldierId = state.selectedArmySoldierId,
                                         onSelectSoldier = stateHolder::selectArmySoldier,
@@ -202,6 +224,27 @@ fun AjedrezRpgApp(
                                 onDarkThemeChange = stateHolder::setDarkTheme,
                                 onReducedMotionChange = stateHolder::setReducedMotion,
                                 onHighContrastChange = stateHolder::setHighContrast,
+                                onSfxVolumeChange = stateHolder::setSfxVolume,
+                                onMusicVolumeChange = stateHolder::setMusicVolume,
+                                onExportBackup = if (onRequestExportBackup != null) {
+                                    {
+                                        val payload = stateHolder.exportBackupText()
+                                        if (payload != null) {
+                                            onRequestExportBackup(payload)
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                onImportBackup = if (onRequestImportBackup != null) {
+                                    {
+                                        onRequestImportBackup { raw ->
+                                            stateHolder.importBackupText(raw)
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                                 onOpenOrderChange = stateHolder::openOrderChange,
                                 onOpenFase0Sampler = stateHolder::openFase0Sampler,
                                 onResetKingdom = stateHolder::resetKingdom,
@@ -223,7 +266,11 @@ fun AjedrezRpgApp(
                             AppRoute.MatchSetup -> {
                                 val kingdom = state.kingdom
                                 if (kingdom != null) {
-                                    MatchSetupScreen(
+                                    val openDuel = remember { androidx.compose.runtime.mutableStateOf(false) }
+                                    if (openDuel.value && duelScreen != null) {
+                                        duelScreen(kingdom) { openDuel.value = false }
+                                    } else MatchSetupScreen(
+                                        onNearby = if (duelScreen == null) null else ({ openDuel.value = true }),
                                         kingdom = kingdom,
                                         activeMatch = state.activeMatch,
                                         activePosition = state.matchPosition,
@@ -410,6 +457,7 @@ fun AjedrezRpgApp(
                 }
             }
         }
+    }
     }
 }
 

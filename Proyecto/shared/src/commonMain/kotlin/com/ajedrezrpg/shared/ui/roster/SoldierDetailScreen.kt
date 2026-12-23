@@ -93,13 +93,14 @@ fun SoldierDetailScreen(
             onBack = onBack
         )
 
+        com.ajedrezrpg.shared.design.FounderFace(soldier, 112.dp)
         // Identidad y rasgos
         AjedrezCard {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(spacing.xxs)
             ) {
-                StatusPill(text = "ID: ${soldier.id}", highlighted = soldier.isReferenceCharacter)
+                if (soldier.isReferenceCharacter) StatusPill(text = "Fundadora", highlighted = true)
                 SoldierEmblemBadge(emblem = soldier.emblem)
                 soldier.traits.forEach { trait ->
                     StatusPill(text = trait)
@@ -167,6 +168,7 @@ fun SoldierDetailScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     SoldierPortrait(
                         spec = previewSpec,
+                        soldierId = soldier.id,
                         size = 112.dp,
                         isLightSquare = true,
                         selected = hasUnsavedEquipmentChange,
@@ -183,6 +185,7 @@ fun SoldierDetailScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     SoldierPortrait(
                         spec = previewSpec,
+                        soldierId = soldier.id,
                         size = 112.dp,
                         isLightSquare = false,
                         selected = hasUnsavedEquipmentChange,

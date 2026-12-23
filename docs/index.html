@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ajedrez RPG simple · Prueba Android</title>
+  <meta name="description" content="Funda tu reino, reconoce a tus dieciséis soldados, juega ajedrez en campaña o duelo cercano sin conexión, sin cuentas y bajo licencia GPL-3.0.">
+  <style>
+    :root {
+      --bg: #171523;
+      --surface: #231e33;
+      --surface-alt: #2e2742;
+      --border: #4d4363;
+      --text: #f3efe6;
+      --muted: #cfc7da;
+      --accent: #ecc488;
+      --accent-dark: #231b10;
+      --badge: #3b334b;
+      --ok: #9bd19b;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f5f1e8;
+        --surface: #ede6d8;
+        --surface-alt: #e3dac8;
+        --border: #b6aa95;
+        --text: #1b1824;
+        --muted: #4b4358;
+        --accent: #6b4c23;
+        --accent-dark: #ffffff;
+        --badge: #dcd3c2;
+        --ok: #2e6b2e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--accent); }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 18px 48px;
+    }
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 24px;
+      margin-bottom: 20px;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--badge);
+      color: var(--text);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 38px);
+      line-height: 1.15;
+      color: var(--accent);
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 21px;
+      color: var(--accent);
+    }
+    h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+    }
+    .lead {
+      margin: 0 0 20px;
+      color: var(--muted);
+      max-width: 68ch;
+      font-size: 16px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-block;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-dark);
+    }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .meta {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .meta code {
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+      word-break: break-all;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--accent); }
+    ul, ol { margin: 8px 0 0; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .notice {
+      border-left: 4px solid var(--accent);
+      padding: 10px 14px;
+      background: var(--surface-alt);
+      border-radius: 0 8px 8px 0;
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+    footer {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      padding-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="pills">
+        <span class="pill">Android 8.0+ (API 26)</span>
+        <span class="pill">Sin conexión · Sin cuentas</span>
+        <span class="pill">Sin anuncios ni analítica</span>
+        <span class="pill">Licencia GPL-3.0</span>
+      </div>
+      <h1>Ajedrez RPG simple</h1>
+      <p class="lead">
+        Funda tu reino, reconoce a tus dieciséis soldados con nombre e historia propia,
+        personaliza su armadura y juega ajedrez en campaña, práctica o duelo cercano entre
+        dos dispositivos Android.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="downloads/ajedrez-rpg-debug.apk" download>
+          Descargar APK de prueba (0.8.0-arte-preview)
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/Nehreah/Ajedrez-RPG">
+          Ver código en GitHub
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/Nehreah/Ajedrez-RPG/blob/main/LICENSE">
+          Licencia GPL-3.0
+        </a>
+      </div>
+      <p class="meta">
+        Archivo de prueba (debug, ~20 MB, sin firma de publicación). Más adelante se publicará la versión firmada.<br>
+        SHA-256: <code>d42d0a82e6a73e2c00d18a9facde1e297d0f1773486716f274eb26aeeb54c674</code>
+      </p>
+    </header>
+
+    <section>
+      <h2>Qué incluye la aplicación</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Reino y 16 soldados</h3>
+          <p>Elige nombre, orden y personaliza a cada unidad (incluyendo a Mara en <code>e2</code>). Los ID permanentes conservan su historia al renombrar, cambiar de orden o promocionar.</p>
+        </div>
+        <div class="card">
+          <h3>Motor de ajedrez propio</h3>
+          <p>Kotlin puro con enroque, captura al paso, cuatro promociones, tablas automáticas y reclamables, reproducción de historial y variante sin rey enemigo para la campaña.</p>
+        </div>
+        <div class="card">
+          <h3>La caída de Eryndor</h3>
+          <p>Campaña de cuatro capítulos con guardados por jugada, bajas persistentes dentro de la expedición, prisioneros y dos niveles de dificultad táctica en la IA.</p>
+        </div>
+        <div class="card">
+          <h3>Cuartel y memoria</h3>
+          <p>Oro, provisiones y conocimiento offline; reclutamiento de sucesores sin borrar veteranos; cuatro problemas de entrenamiento gratuitos y títulos verificables.</p>
+        </div>
+        <div class="card">
+          <h3>Mazmorras y ahorcado</h3>
+          <p>Los enemigos capturados en campaña generan expedientes con palabras en español (Ñ independiente y tildes equivalentes) que se guardan en Room v5.</p>
+        </div>
+        <div class="card">
+          <h3>Duelo cercano</h3>
+          <p>Partida entre dos teléfonos Android por Bluetooth clásico o Wi-Fi LAN bajo demanda, con código de 12 cifras y reconexión. Sin servidores ni búsquedas en segundo plano.</p>
+        </div>
+        <div class="card">
+          <h3>Accesibilidad y pantalla ancha</h3>
+          <p>Tablero reversible, selección por coordenadas, indicadores por color y forma, tema claro/oscuro, alto contraste, movimiento reducido y vista lateral desde <code>720 dp</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Audio local y copias</h3>
+          <p>Volúmenes independientes para efectos y música con pausa automática en segundo plano, más exportación e importación validada de copias mediante el selector de Android (SAF).</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Las cuatro órdenes</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Orden</th>
+            <th>Rasgos visuales</th>
+            <th>Emblema</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Vigilia de Ónice</strong></td>
+            <td>Acero negro y plumas recortadas</td>
+            <td>Creciente plateada</td>
+          </tr>
+          <tr>
+            <td><strong>Caballeros del Alba</strong></td>
+            <td>Marfil, oro y paño azul</td>
+            <td>Disco solar</td>
+          </tr>
+          <tr>
+            <td><strong>Guardia de la Raíz</strong></td>
+            <td>Cuero, cobre y hojas escalonadas</td>
+            <td>Hoja</td>
+          </tr>
+          <tr>
+            <td><strong>Jinetes del Astrolabio</strong></td>
+            <td>Bronce e índigo</td>
+            <td>Estrella de ocho puntas</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="notice">
+        La orden y la armadura (campaña o gala) son puramente cosméticas: no cambian alcance, capturas, turnos ni comportamiento de la IA.
+      </p>
+    </section>
+
+    <section>
+      <h2>Cómo instalar el APK de prueba</h2>
+      <ol>
+        <li>Descarga <a href="downloads/ajedrez-rpg-debug.apk" download>ajedrez-rpg-debug.apk</a> en tu teléfono Android (Android 8.0 o superior).</li>
+        <li>Abre el archivo descargado y, si Android lo pide, permite instalar aplicaciones desde tu navegador o gestor de archivos.</li>
+        <li>Abre <strong>Ajedrez RPG</strong>. Funciona en modo avión; solo solicita permisos de Bluetooth o red local si entras manualmente en <em>Buscar rivales</em>.</li>
+      </ol>
+      <p class="notice">
+        <strong>Nota sobre firma y estado:</strong> este es un APK de depuración (<code>debug</code>) para pruebas. La versión 1.0 publicada se distribuirá firmada fuera del repositorio.
+      </p>
+    </section>
+
+    <section>
+      <h2>Estado del proyecto</h2>
+      <ul>
+        <li><strong>Fases 0 a 9 (código):</strong> implementadas y verificadas en PC con <code>102/102</code> pruebas JVM, compilación debug sin avisos de Kotlin y <code>lintDebug</code> con 0 errores.</li>
+        <li><strong>Pruebas pendientes en hardware real:</strong> migración Room <code>4 → 5</code> sobre datos existentes, exportación/importación SAF, duelo cercano en dos teléfonos, accesibilidad en <code>360/412/800 dp</code> y mediciones de rendimiento.</li>
+        <li><strong>Fase 10:</strong> <strong>desactivada</strong> (<code>FeatureFlags.PHASE_10_ENABLED = false</code>) hasta reactivación manual por el usuario.</li>
+      </ul>
+      <p>
+        Documentación técnica completa:
+        <a href="https://github.com/Nehreah/Ajedrez-RPG/blob/main/Proyecto/Plan_Ajedrez_RPG_simple.md">Plan de implementación</a> ·
+        <a href="https://github.com/Nehreah/Ajedrez-RPG/blob/main/Proyecto/docs/FASE_8.md">Fase 8</a> ·
+        <a href="https://github.com/Nehreah/Ajedrez-RPG/blob/main/Proyecto/docs/FASE_9.md">Fase 9</a>
+      </p>
+    </section>
+
+    <footer>
+      <p>
+        Ajedrez RPG simple · Código publicado bajo la licencia
+        <a href="https://github.com/Nehreah/Ajedrez-RPG/blob/main/LICENSE">GNU General Public License v3.0 (GPL-3.0)</a>.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

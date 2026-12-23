@@ -15,6 +15,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.ajedrezrpg.shared.domain.words.Captive
 
 @Entity(tableName = "kingdoms")
 data class KingdomEntity(
@@ -110,6 +111,31 @@ data class ArmyProgressionEntity(
     val serialized: String
 )
 
+@Entity(tableName = "captive_cases")
+data class CaseEntity(
+    @PrimaryKey val id: String,
+    val chapter: String,
+    val battle: String,
+    val enemy: String,
+    val captor: String?,
+    val ply: Int,
+    val answer: String,
+    val clue: String,
+    val letters: String
+) {
+    fun model(): Captive = Captive(
+        id = id,
+        chapter = chapter,
+        battle = battle,
+        enemy = enemy,
+        captor = captor,
+        ply = ply,
+        answer = answer,
+        clue = clue,
+        letters = letters
+    )
+}
+
 @Dao
 interface ProgressionDao {
     @Query("SELECT * FROM army_progression WHERE id = 0 LIMIT 1")
@@ -132,6 +158,48 @@ interface CampaignDao {
 
     @Query("DELETE FROM campaign_state")
     suspend fun deleteCampaign()
+
+    @Query("SELECT name FROM soldiers WHERE id = :id LIMIT 1")
+    suspend fun captorName(id: String): String?
+
+    @Query("SELECT * FROM captive_cases ORDER BY rowid ASC")
+    suspend fun allCases(): List<CaseEntity>
+
+    @Query("SELECT * FROM captive_cases WHERE id = :id LIMIT 1")
+    suspend fun caseById(id: String): CaseEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCases(cases: List<CaseEntity>)
+
+    @Query("UPDATE captive_cases SET letters = :letters WHERE id = :id")
+    suspend fun updateLetters(id: String, letters: String)
+
+    @Query("DELETE FROM captive_cases")
+    suspend fun deleteAllCases()
+
+    @Transaction
+    suspend fun commitCampaign(state: CampaignEntity?, cases: List<CaseEntity>) {
+        if (state != null) upsertCampaign(state)
+        if (cases.isNotEmpty()) insertCases(cases)
+    }
+
+    @Transaction
+    suspend fun applyLetter(id: String, letter: String): CaseEntity {
+        val current = caseById(id) ?: error("Expediente no encontrado: $id")
+        val c = letter.firstOrNull() ?: return current
+        val updated = current.model().guess(c)
+        if (updated.letters != current.letters) {
+            updateLetters(id, updated.letters)
+            return current.copy(letters = updated.letters)
+        }
+        return current
+    }
+
+    @Transaction
+    suspend fun resetCampaign() {
+        deleteCampaign()
+        deleteAllCases()
+    }
 }
 
 @Dao
@@ -203,9 +271,10 @@ interface MatchDao {
         SoldierAppearanceEntity::class,
         MatchEntity::class,
         CampaignEntity::class,
-        ArmyProgressionEntity::class
+        ArmyProgressionEntity::class,
+        CaseEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class AjedrezDatabase : RoomDatabase() {
@@ -278,13 +347,33 @@ abstract class AjedrezDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS captive_cases (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        chapter TEXT NOT NULL,
+                        battle TEXT NOT NULL,
+                        enemy TEXT NOT NULL,
+                        captor TEXT,
+                        ply INTEGER NOT NULL,
+                        answer TEXT NOT NULL,
+                        clue TEXT NOT NULL,
+                        letters TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun create(context: Context): AjedrezDatabase =
             Room.databaseBuilder(
                 context = context.applicationContext,
                 klass = AjedrezDatabase::class.java,
                 name = DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

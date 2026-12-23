@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +41,10 @@ fun SettingsScreen(
     onDarkThemeChange: (Boolean) -> Unit,
     onReducedMotionChange: (Boolean) -> Unit,
     onHighContrastChange: (Boolean) -> Unit,
+    onSfxVolumeChange: (Int) -> Unit = {},
+    onMusicVolumeChange: (Int) -> Unit = {},
+    onExportBackup: (() -> Unit)? = null,
+    onImportBackup: (() -> Unit)? = null,
     onOpenOrderChange: () -> Unit,
     onOpenFase0Sampler: () -> Unit,
     onResetKingdom: () -> Unit,
@@ -85,6 +90,20 @@ fun SettingsScreen(
                 onCheckedChange = onReducedMotionChange,
                 testTag = "toggle_reduced_motion"
             )
+            PreferenceSliderRow(
+                title = "Volumen de efectos",
+                description = "Confirmaciones sonoras locales (${preferences.sfxVolume} %).",
+                value = preferences.sfxVolume,
+                onValueChange = onSfxVolumeChange,
+                testTag = "slider_sfx_volume"
+            )
+            PreferenceSliderRow(
+                title = "Volumen de música",
+                description = "Pista ambiental local cuando esté disponible (${preferences.musicVolume} %).",
+                value = preferences.musicVolume,
+                onValueChange = onMusicVolumeChange,
+                testTag = "slider_music_volume"
+            )
         }
 
         if (hasKingdom) {
@@ -102,6 +121,33 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .testTag("reset_kingdom_button")
                 )
+            }
+        }
+
+        if (onExportBackup != null || onImportBackup != null) {
+            AjedrezCard {
+                SectionHeader(
+                    title = "Copias de seguridad",
+                    subtitle = "Archivo local validado antes de reemplazar tus datos (reino, 16 soldados y ajustes)."
+                )
+                if (hasKingdom && onExportBackup != null) {
+                    AjedrezSecondaryButton(
+                        text = "Exportar copia",
+                        onClick = onExportBackup,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("export_backup_button")
+                    )
+                }
+                if (onImportBackup != null) {
+                    AjedrezSecondaryButton(
+                        text = "Importar copia",
+                        onClick = onImportBackup,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("import_backup_button")
+                    )
+                }
             }
         }
 
@@ -124,7 +170,7 @@ fun SettingsScreen(
             onDismissRequest = { showResetDialog = false },
             title = { Text("Reiniciar reino") },
             text = {
-                Text("Se borrará el reino actual y los 16 soldados guardados en este dispositivo para volver a la pantalla de fundación.")
+                Text("Se borrarán el reino, los soldados, la campaña, los expedientes y las crónicas de las mazmorras. Esta acción no se puede deshacer.")
             },
             confirmButton = {
                 TextButton(
@@ -180,6 +226,44 @@ private fun PreferenceToggleRow(
                 .semantics {
                     contentDescription = title
                     stateDescription = if (checked) "Activado" else "Desactivado"
+                }
+                .testTag(testTag)
+        )
+    }
+}
+
+@Composable
+private fun PreferenceSliderRow(
+    title: String,
+    description: String,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    testTag: String
+) {
+    val spacing = LocalSpacing.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = spacing.xxs),
+        verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.toInt().coerceIn(0, 100)) },
+            valueRange = 0f..100f,
+            modifier = Modifier
+                .semantics {
+                    contentDescription = "$title: $value por ciento"
                 }
                 .testTag(testTag)
         )

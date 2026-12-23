@@ -54,6 +54,7 @@ fun MatchSetupScreen(
     onStartScenario: (MatchScenario) -> Unit,
     onContinueActive: () -> Unit,
     onBack: () -> Unit,
+    onNearby: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
@@ -72,6 +73,10 @@ fun MatchSetupScreen(
             subtitle = "Primer encuentro · ${kingdom.name}",
             onBack = onBack
         )
+
+        if (onNearby != null) {
+            AjedrezPrimaryButton("Buscar rivales · Bluetooth o Wi-Fi LAN", onNearby, Modifier.fillMaxWidth())
+        }
 
         if (activeMatch != null) {
             ActiveMatchCard(

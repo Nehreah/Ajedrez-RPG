@@ -6,7 +6,9 @@ package com.ajedrezrpg.shared.domain.army
 data class PreferencesState(
     val darkTheme: Boolean = true,
     val reducedMotion: Boolean = false,
-    val highContrast: Boolean = false
+    val highContrast: Boolean = false,
+    val sfxVolume: Int = 70,
+    val musicVolume: Int = 40
 )
 
 /**

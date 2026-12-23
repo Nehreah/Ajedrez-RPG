@@ -55,7 +55,7 @@ class ArtworkResourcesTest {
         val referenceFiles = referenceDir.listFiles { file -> file.extension == "png" }.orEmpty()
         val drawableFiles = drawableDir.listFiles { file -> file.extension == "png" }.orEmpty()
         assertEquals(expectedNames, referenceFiles.map { it.name }.toSet())
-        assertEquals(expectedNames, drawableFiles.map { it.name }.toSet())
+        assertEquals(expectedNames + setOf("march_units.png", "line_units.png", "line_faces.png", "officer_faces.png", "realm_views.png"), drawableFiles.map { it.name }.toSet())
 
         for (name in expectedNames) {
             val referenceBytes = File(referenceDir, name).readBytes()
@@ -65,6 +65,62 @@ class ArtworkResourcesTest {
                 "$name difiere del original de referencia"
             )
         }
+    }
+
+    @Test
+    fun atlasAndFounders() {
+        val folder = findDirectory("shared/src/commonMain/composeResources/drawable")
+        val atlas = ImageIO.read(File(folder, "line_units.png"))
+        assertEquals(256, atlas.width)
+        assertEquals(256, atlas.height)
+        val identities = mutableSetOf<List<Int>>()
+        for (i in 0 until 64) {
+            val pixels = atlas.getRGB(i%8*32, i/8*32, 32, 32, null, 0, 32)
+            assertTrue(pixels.any { it ushr 24 > 0 })
+            assertEquals(0, pixels.first() ushr 24)
+            identities.add(pixels.toList())
+        }
+        assertEquals(64, identities.size)
+        for ((index, file) in ('a'..'h').withIndex()) {
+            assertEquals(index, founderIndex("pawn_" + file + "2"))
+            assertEquals(index, founderIndex("BLACK" + file + "2"))
+        }
+        assertEquals(null, founderIndex("recruit_a2"))
+        assertEquals(null, founderIndex("queen_d1"))
+    }
+
+    @Test
+    fun officerPortraitsFollowStartingFiles() {
+        val ids = listOf("rook_a1", "knight_b1", "bishop_c1", "queen_d1",
+            "king_e1", "bishop_f1", "knight_g1", "rook_h1")
+        ids.forEachIndexed { index, id ->
+            assertEquals(index, officerIndex(id))
+            assertTrue(hasFounderFace(id))
+            assertEquals(null, founderIndex(id))
+        }
+        assertTrue(!hasFounderFace("recruit_a1"))
+        val dir = findDirectory("shared/src/commonMain/composeResources/drawable")
+        val faces = ImageIO.read(File(dir, "officer_faces.png"))
+        assertTrue(faces.width / 4 > 12 && faces.height / 2 > 12)
+    }
+
+    @Test
+    fun marchCoversEveryPoseWithoutAnimatingRestOrRecruitsAsFounders() {
+        val slots = mutableSetOf<Int>()
+        for (spec in SpriteCatalog.allSpecs()) {
+            assertEquals(null, marchSlot(spec, null, 0))
+            assertEquals(null, marchSlot(spec, null, 6))
+            for (frame in 1..5) {
+                val generic = assertNotNull(marchSlot(spec, "recruit_a2", frame))
+                slots.add(generic)
+                for (file in 'a'..'h') {
+                    val pose = assertNotNull(marchSlot(spec, "pawn_${file}2", frame))
+                    if (spec.soldierClass.id != "raso") assertEquals(generic, pose)
+                    slots.add(pose)
+                }
+            }
+        }
+        assertEquals((0 until 560).toSet(), slots)
     }
 
     private fun findDirectory(relativePath: String): File {

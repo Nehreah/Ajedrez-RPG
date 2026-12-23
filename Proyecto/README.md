@@ -2,7 +2,24 @@
 
 Proyecto Android primero con Kotlin Multiplatform y Compose Multiplatform. El plan completo de producto y fases está en [`Plan_Ajedrez_RPG_simple.md`](Plan_Ajedrez_RPG_simple.md).
 
-## Estado actual
+- **Descarga directa (APK de prueba, debug):** [`../docs/downloads/ajedrez-rpg-debug.apk`](../docs/downloads/ajedrez-rpg-debug.apk) ([raw en GitHub](https://github.com/Nehreah/Ajedrez-RPG/raw/main/docs/downloads/ajedrez-rpg-debug.apk)) · más adelante se publicará la versión firmada.
+- **Página web (`docs/index.html`):** [`../docs/index.html`](../docs/index.html)
+- **Licencia:** GNU General Public License v3.0 (GPL-3.0) — ver [`../LICENSE`](../LICENSE).
+
+## Estado actual (Fases 0–9 verificadas en PC · Fase 10 desactivada)
+
+- **`:shared:jvmTest`**: **102/102 pruebas correctas** (sin avisos de Kotlin en `compileKotlinJvm` ni `compileAndroidMain`).
+- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.0-arte-preview`, `versionCode 7`) y esquema Room `5.json` exportado.
+- **Pruebas Python offline**: `tools/dungeon_storage_smoke.py`, `tools/art_check.py` y `tools/duel_wire_smoke.py` correctas (`gallery_smoke.cjs` requiere `node`).
+- **Fase 8 completada en código**: adaptador de audio local (`SoundController` / `AndroidSoundController` con volúmenes separados de efectos y música y pausa en segundo plano) y distribución adaptable en pantalla ancha (`>= 720 dp`) en `MatchBoardScreen` y `CampaignBoardScreen`.
+- **Fase 9 (código listo)**: `BackupCodec` versionado integrado con el selector de archivos de Android (SAF) en Ajustes (`Exportar copia` / `Importar copia`), con validación estricta antes de sobrescribir y recuperación ante errores. Checklist en [`docs/FASE_9.md`](docs/FASE_9.md).
+- **Fase 10 (desactivada)**: fuera del alcance de 1.0 (`FeatureFlags.PHASE_10_ENABLED = false`) hasta reactivación manual por el usuario.
+
+Documentación por fase: [`FASE_0.md`](docs/FASE_0.md), [`FASE_1.md`](docs/FASE_1.md), [`FASE_2.md`](docs/FASE_2.md), [`FASE_3.md`](docs/FASE_3.md), [`FASE_4.md`](docs/FASE_4.md), [`FASE_5.md`](docs/FASE_5.md), [`FASE_6.md`](docs/FASE_6.md), [`FASE_7.md`](docs/FASE_7.md), [`FASE_8.md`](docs/FASE_8.md) y [`FASE_9.md`](docs/FASE_9.md).
+
+Pendiente en hardware real y publicación manual: migración Room `4→5` sobre guardado real, prueba SAF de copias, duelo cercano entre dos Android (Bluetooth y LAN), revisión de accesibilidad (`360/412/800 dp`, fuente `200 %`, TalkBack, contraste, movimiento reducido), mediciones de rendimiento y firma de AAB fuera del repositorio.
+
+## Estado previo
 
 **Fase 5 · Cuartel, recuperación y memoria del ejército** implementada y verificada en JVM y compilación Android (`0.5.0-fase5`, `versionCode 5`), sobre el motor, la persistencia y la campaña de las fases anteriores:
 

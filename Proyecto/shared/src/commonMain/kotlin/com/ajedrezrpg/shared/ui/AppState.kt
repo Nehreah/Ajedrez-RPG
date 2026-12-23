@@ -1,5 +1,7 @@
 package com.ajedrezrpg.shared.ui
 
+import com.ajedrezrpg.shared.data.BackupCodec
+import com.ajedrezrpg.shared.data.BackupRestoreResult
 import com.ajedrezrpg.shared.data.InMemoryCampaignRepository
 import com.ajedrezrpg.shared.data.InMemoryMatchRepository
 import com.ajedrezrpg.shared.data.InMemoryProgressionRepository
@@ -1673,6 +1675,14 @@ class AppStateHolder(
         updatePreferences { it.copy(highContrast = enabled) }
     }
 
+    fun setSfxVolume(volume: Int) {
+        updatePreferences { it.copy(sfxVolume = volume.coerceIn(0, 100)) }
+    }
+
+    fun setMusicVolume(volume: Int) {
+        updatePreferences { it.copy(musicVolume = volume.coerceIn(0, 100)) }
+    }
+
     fun resetKingdom() {
         cancelAiJob()
         cancelCampaignAiJob()
@@ -1714,6 +1724,82 @@ class AppStateHolder(
                 }
             }
         }
+    }
+
+    fun exportBackupText(): String? {
+        val kingdom = _state.value.kingdom ?: return null
+        return runCatching {
+            BackupCodec.encode(kingdom, _state.value.preferences)
+        }.onFailure { error ->
+            _state.update {
+                it.copy(errorMessage = "No se pudo preparar la copia: ${error.message ?: "error desconocido"}")
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Valida la copia íntegramente antes de sobrescribir el reino o las preferencias.
+     * Si la copia es inválida o falla la escritura, conserva intacto el estado anterior.
+     */
+    fun importBackupText(raw: String) {
+        when (val result = BackupCodec.decodeAndValidate(raw)) {
+            is BackupRestoreResult.Invalid -> {
+                _state.update {
+                    it.copy(
+                        errorMessage = "Copia rechazada (no se modificaron tus datos): ${result.errors.joinToString(" ")}",
+                        statusMessage = null
+                    )
+                }
+            }
+            is BackupRestoreResult.Valid -> {
+                val snapshot = result.snapshot
+                val previousKingdom = _state.value.kingdom
+                val previousPrefs = _state.value.preferences
+                cancelAiJob()
+                cancelCampaignAiJob()
+                scope.launch {
+                    runCatching {
+                        kingdomRepository.saveKingdom(snapshot.kingdom)
+                        preferencesRepository.savePreferences(snapshot.preferences)
+                    }.onSuccess {
+                        _state.update {
+                            it.copy(
+                                kingdom = snapshot.kingdom,
+                                draftKingdomName = snapshot.kingdom.name,
+                                draftOrder = snapshot.kingdom.order,
+                                preferences = snapshot.preferences,
+                                route = AppRoute.Army,
+                                backStack = emptyList(),
+                                selectedArmySoldierId = snapshot.kingdom
+                                    .soldierById(ArmyFactory.MARA_ID)?.id
+                                    ?: snapshot.kingdom.soldiers.first().id,
+                                statusMessage = "Copia restaurada: ${snapshot.kingdom.name} (${snapshot.kingdom.soldiers.size} soldados).",
+                                errorMessage = null
+                            )
+                        }
+                    }.onFailure { error ->
+                        runCatching {
+                            if (previousKingdom != null) kingdomRepository.saveKingdom(previousKingdom)
+                            preferencesRepository.savePreferences(previousPrefs)
+                        }
+                        _state.update {
+                            it.copy(
+                                errorMessage = "Error al restaurar (datos anteriores conservados): ${error.message ?: "error desconocido"}",
+                                statusMessage = null
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun reportBackupError(message: String) {
+        _state.update { it.copy(errorMessage = message, statusMessage = null) }
+    }
+
+    fun reportBackupStatus(message: String) {
+        _state.update { it.copy(statusMessage = message, errorMessage = null) }
     }
 
     fun dismissMessages() {

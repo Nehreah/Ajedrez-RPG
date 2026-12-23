@@ -1,5 +1,6 @@
 package com.ajedrezrpg.shared.data
 
+import com.ajedrezrpg.shared.domain.words.*
 import com.ajedrezrpg.shared.domain.campaign.CampaignEngine
 import com.ajedrezrpg.shared.domain.campaign.CampaignRepository
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
@@ -11,7 +12,16 @@ import com.ajedrezrpg.shared.domain.chess.MatchFactory
  */
 class RoomCampaignRepository(
     private val dao: CampaignDao
-) : CampaignRepository {
+) : CampaignRepository, CaptiveStore {
+    private suspend fun rows(state: CampaignState): List<CaseEntity> =
+        Dungeon.confirmed(state).map { c ->
+            val name = c.captor?.let { dao.captorName(it) ?: it }
+            CaseEntity(c.id, c.chapter, c.battle, c.enemy, name, c.ply, c.answer, c.clue, c.letters)
+        }
+
+    override suspend fun cases() = dao.allCases().map { it.model() }
+    override suspend fun guess(id: String, letter: Char) = dao.applyLetter(id, letter.toString()).model()
+
 
     override suspend fun loadCampaign(): CampaignState? {
         val entity = dao.getCampaign() ?: return null
@@ -39,6 +49,7 @@ class RoomCampaignRepository(
         if (decoded == null) {
             dao.deleteCampaign()
         }
+        if (decoded != null) dao.commitCampaign(null, rows(decoded))
         return decoded
     }
 
@@ -49,7 +60,7 @@ class RoomCampaignRepository(
         }
         state.activeBattle?.let { MatchFactory.reconstructPosition(it) }
         val encoded = CampaignCodec.encodeCampaign(state)
-        dao.upsertCampaign(
+        dao.commitCampaign(
             CampaignEntity(
                 id = 0,
                 campaignId = encoded.campaignId,
@@ -63,11 +74,11 @@ class RoomCampaignRepository(
                 completedChaptersSerialized = encoded.completedChaptersSerialized,
                 battleSerialized = encoded.battleSerialized,
                 revision = encoded.revision
-            )
+            ), if (state.resolution == null) emptyList() else rows(state)
         )
     }
 
     override suspend fun clearCampaign() {
-        dao.deleteCampaign()
+        dao.resetCampaign()
     }
 }

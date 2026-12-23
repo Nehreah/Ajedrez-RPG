@@ -26,7 +26,9 @@ class AndroidPreferencesRepository(
         PreferencesState(
             darkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
             reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, false),
-            highContrast = prefs.getBoolean(KEY_HIGH_CONTRAST, false)
+            highContrast = prefs.getBoolean(KEY_HIGH_CONTRAST, false),
+            sfxVolume = prefs.getInt(KEY_SFX_VOLUME, 70).coerceIn(0, 100),
+            musicVolume = prefs.getInt(KEY_MUSIC_VOLUME, 40).coerceIn(0, 100)
         )
     }
 
@@ -35,6 +37,8 @@ class AndroidPreferencesRepository(
             .putBoolean(KEY_DARK_THEME, preferences.darkTheme)
             .putBoolean(KEY_REDUCED_MOTION, preferences.reducedMotion)
             .putBoolean(KEY_HIGH_CONTRAST, preferences.highContrast)
+            .putInt(KEY_SFX_VOLUME, preferences.sfxVolume.coerceIn(0, 100))
+            .putInt(KEY_MUSIC_VOLUME, preferences.musicVolume.coerceIn(0, 100))
             .apply()
     }
 
@@ -43,5 +47,7 @@ class AndroidPreferencesRepository(
         const val KEY_DARK_THEME = "dark_theme"
         const val KEY_REDUCED_MOTION = "reduced_motion"
         const val KEY_HIGH_CONTRAST = "high_contrast"
+        const val KEY_SFX_VOLUME = "sfx_volume"
+        const val KEY_MUSIC_VOLUME = "music_volume"
     }
 }
