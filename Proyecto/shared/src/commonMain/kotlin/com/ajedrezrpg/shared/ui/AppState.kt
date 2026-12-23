@@ -1,0 +1,1369 @@
+package com.ajedrezrpg.shared.ui
+
+import com.ajedrezrpg.shared.data.InMemoryCampaignRepository
+import com.ajedrezrpg.shared.data.InMemoryMatchRepository
+import com.ajedrezrpg.shared.domain.army.ArmyFactory
+import com.ajedrezrpg.shared.domain.army.KingdomProfile
+import com.ajedrezrpg.shared.domain.army.KingdomRepository
+import com.ajedrezrpg.shared.domain.army.PreferencesRepository
+import com.ajedrezrpg.shared.domain.army.PreferencesState
+import com.ajedrezrpg.shared.domain.army.SoldierAppearance
+import com.ajedrezrpg.shared.domain.army.SoldierClass
+import com.ajedrezrpg.shared.domain.army.SoldierOrder
+import com.ajedrezrpg.shared.domain.campaign.CampaignAi
+import com.ajedrezrpg.shared.domain.campaign.CampaignAiRequest
+import com.ajedrezrpg.shared.domain.campaign.CampaignAiResult
+import com.ajedrezrpg.shared.domain.campaign.CampaignBattleResolution
+import com.ajedrezrpg.shared.domain.campaign.CampaignEngine
+import com.ajedrezrpg.shared.domain.campaign.CampaignRepository
+import com.ajedrezrpg.shared.domain.campaign.CampaignState
+import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
+import com.ajedrezrpg.shared.domain.chess.AiEvaluationRequest
+import com.ajedrezrpg.shared.domain.chess.AiEvaluationResult
+import com.ajedrezrpg.shared.domain.chess.ChessRules
+import com.ajedrezrpg.shared.domain.chess.DrawClaim
+import com.ajedrezrpg.shared.domain.chess.GameOutcome
+import com.ajedrezrpg.shared.domain.chess.MatchEngine
+import com.ajedrezrpg.shared.domain.chess.MatchFactory
+import com.ajedrezrpg.shared.domain.chess.MatchRepository
+import com.ajedrezrpg.shared.domain.chess.MatchScenario
+import com.ajedrezrpg.shared.domain.chess.MatchState
+import com.ajedrezrpg.shared.domain.chess.Move
+import com.ajedrezrpg.shared.domain.chess.Position
+import com.ajedrezrpg.shared.domain.chess.Side
+import com.ajedrezrpg.shared.domain.chess.SimpleChessAi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+sealed interface AppRoute {
+    data object Foundation : AppRoute
+    data class OrderSelection(val isInitialSetup: Boolean) : AppRoute
+    data object Army : AppRoute
+    data class SoldierDetail(val soldierId: String) : AppRoute
+    data object Settings : AppRoute
+    data object Fase0Sampler : AppRoute
+    data object MatchSetup : AppRoute
+    data object MatchBoard : AppRoute
+    data object CampaignOverview : AppRoute
+    data object CampaignBoard : AppRoute
+}
+
+data class AppUiState(
+    val isLoading: Boolean = true,
+    val kingdom: KingdomProfile? = null,
+    val draftKingdomName: String = "",
+    val draftOrder: SoldierOrder = SoldierOrder.ONICE,
+    val preferences: PreferencesState = PreferencesState(),
+    val route: AppRoute = AppRoute.Foundation,
+    val backStack: List<AppRoute> = emptyList(),
+    val selectedArmySoldierId: String = ArmyFactory.MARA_ID,
+    val activeMatch: MatchState? = null,
+    val matchPosition: Position? = null,
+    val matchOutcome: GameOutcome? = null,
+    val aiThinking: Boolean = false,
+    val campaign: CampaignState? = null,
+    val campaignPosition: Position? = null,
+    val campaignOutcome: GameOutcome? = null,
+    val campaignAiThinking: Boolean = false,
+    val statusMessage: String? = null,
+    val errorMessage: String? = null
+) {
+    val activeOrder: SoldierOrder
+        get() = when (route) {
+            is AppRoute.OrderSelection -> draftOrder
+            else -> kingdom?.order ?: draftOrder
+        }
+
+    val canNavigateBack: Boolean
+        get() = backStack.isNotEmpty()
+}
+
+private data class InitialLoad(
+    val preferences: PreferencesState,
+    val kingdom: KingdomProfile?,
+    val match: MatchState?,
+    val campaign: CampaignState?
+)
+
+/**
+ * Contenedor de estado de la aplicación con inyección manual de repositorios.
+ * Toda mutación persistente pasa primero por el repositorio antes de confirmar
+ * el nuevo estado.
+ */
+class AppStateHolder(
+    private val kingdomRepository: KingdomRepository,
+    private val preferencesRepository: PreferencesRepository,
+    private val scope: CoroutineScope,
+    private val clockMs: () -> Long = { 0L },
+    private val matchRepository: MatchRepository = InMemoryMatchRepository(),
+    private val evaluateAi: suspend (AiEvaluationRequest) -> AiEvaluationResult? = { request ->
+        withContext(Dispatchers.Default) { SimpleChessAi.chooseMove(request) }
+    },
+    private val campaignRepository: CampaignRepository = InMemoryCampaignRepository(),
+    private val evaluateCampaignAi: suspend (CampaignAiRequest) -> CampaignAiResult? = { request ->
+        withContext(Dispatchers.Default) { CampaignAi.chooseMove(request) }
+    }
+) {
+    private val _state = MutableStateFlow(AppUiState())
+    val state: StateFlow<AppUiState> = _state.asStateFlow()
+
+    private val matchMutex = Mutex()
+    private val campaignMutex = Mutex()
+    private var aiJob: Job? = null
+    private var campaignAiJob: Job? = null
+    private var matchSequence: Long = 0L
+    private var campaignSequence: Long = 0L
+
+    fun initialize() {
+        scope.launch {
+            runCatching {
+                val prefs = preferencesRepository.loadPreferences()
+                val kingdom = kingdomRepository.loadKingdom()
+                val candidateMatch = if (kingdom != null) {
+                    runCatching { matchRepository.loadActiveMatch() }.getOrNull()
+                } else {
+                    null
+                }
+                val validMatch = candidateMatch?.takeIf { candidate ->
+                    runCatching { MatchEngine.position(candidate) }.isSuccess
+                }
+                val candidateCampaign = if (kingdom != null) {
+                    runCatching { campaignRepository.loadCampaign() }.getOrNull()
+                } else {
+                    null
+                }
+                val validCampaign = candidateCampaign?.takeIf { candidate ->
+                    campaignIsValidForKingdom(candidate, kingdom)
+                }
+                InitialLoad(prefs, kingdom, validMatch, validCampaign)
+            }.onSuccess { loaded ->
+                val prefs = loaded.preferences
+                val kingdom = loaded.kingdom
+                val match = loaded.match
+                val campaign = loaded.campaign
+                val restoreCampaign = kingdom != null && campaign?.activeBattle != null
+                val restoreMatch = !restoreCampaign && kingdom != null && match != null
+                val matchPosition = match?.let { candidate ->
+                    runCatching { MatchEngine.position(candidate) }.getOrNull()
+                }
+                val matchOutcome = if (match != null && matchPosition != null) {
+                    MatchEngine.outcome(match, matchPosition)
+                } else {
+                    null
+                }
+                val campaignPosition = if (campaign != null && campaign.activeBattle != null) {
+                    runCatching { CampaignEngine.position(campaign) }.getOrNull()
+                } else {
+                    null
+                }
+                val campaignOutcome = if (campaign != null && campaignPosition != null) {
+                    runCatching { CampaignEngine.outcome(campaign, campaignPosition) }.getOrNull()
+                } else {
+                    null
+                }
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        preferences = prefs,
+                        kingdom = kingdom,
+                        draftKingdomName = kingdom?.name.orEmpty(),
+                        draftOrder = kingdom?.order ?: SoldierOrder.ONICE,
+                        route = when {
+                            restoreCampaign -> AppRoute.CampaignBoard
+                            restoreMatch -> AppRoute.MatchBoard
+                            kingdom != null -> AppRoute.Army
+                            else -> AppRoute.Foundation
+                        },
+                        backStack = when {
+                            restoreCampaign -> listOf(AppRoute.Army, AppRoute.CampaignOverview)
+                            restoreMatch -> listOf(AppRoute.Army, AppRoute.MatchSetup)
+                            else -> emptyList()
+                        },
+                        selectedArmySoldierId = kingdom
+                            ?.soldierById(ArmyFactory.MARA_ID)?.id
+                            ?: kingdom?.soldiers?.firstOrNull()?.id
+                            ?: ArmyFactory.MARA_ID,
+                        activeMatch = if (restoreMatch) match else null,
+                        matchPosition = if (restoreMatch) matchPosition else null,
+                        matchOutcome = if (restoreMatch) matchOutcome else null,
+                        campaign = campaign,
+                        campaignPosition = if (restoreCampaign) campaignPosition else null,
+                        campaignOutcome = if (restoreCampaign) campaignOutcome else null,
+                        aiThinking = false,
+                        campaignAiThinking = false,
+                        errorMessage = null
+                    )
+                }
+                if (restoreCampaign) {
+                    scheduleCampaignAiIfNeeded(campaign)
+                } else if (restoreMatch) {
+                    scheduleAiIfNeeded(match)
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        route = AppRoute.Foundation,
+                        errorMessage = "No se pudieron cargar los datos guardados: ${error.message ?: "error desconocido"}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun campaignIsValidForKingdom(campaign: CampaignState, kingdom: KingdomProfile?): Boolean {
+        if (kingdom == null) return false
+        val errors = CampaignEngine.validateState(campaign)
+        if (errors.isNotEmpty()) return false
+        val kingdomIds = kingdom.soldiers.map { it.id }.toSet()
+        val campaignIds = campaign.roster.soldiers.map { it.soldierId }.toSet()
+        if (kingdomIds != campaignIds) return false
+        val kingdomOrigins = kingdom.soldiers.associate { it.id to it.startingSquare }
+        if (campaign.roster.soldiers.any { kingdomOrigins[it.soldierId] != it.originSquare }) return false
+        return campaign.activeBattle == null ||
+            runCatching { CampaignEngine.position(campaign) }.isSuccess
+    }
+
+    fun updateDraftKingdomName(name: String) {
+        val clipped = name.take(ArmyFactory.MAX_KINGDOM_NAME_LENGTH)
+        _state.update { it.copy(draftKingdomName = clipped, errorMessage = null) }
+    }
+
+    fun selectSuggestedKingdomName(name: String) {
+        _state.update { it.copy(draftKingdomName = name, errorMessage = null) }
+    }
+
+    fun continueToOrderSelection(useQuickDefaultIfBlank: Boolean = false) {
+        val current = _state.value
+        val candidate = current.draftKingdomName.trim().ifEmpty {
+            if (useQuickDefaultIfBlank) ArmyFactory.suggestedKingdomNames.first() else ""
+        }
+        if (candidate.isEmpty()) {
+            _state.update {
+                it.copy(errorMessage = "Escribe un nombre para tu reino o elige una sugerencia.")
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                draftKingdomName = candidate,
+                draftOrder = it.kingdom?.order ?: it.draftOrder,
+                backStack = it.backStack + it.route,
+                route = AppRoute.OrderSelection(isInitialSetup = true),
+                errorMessage = null,
+                statusMessage = null
+            )
+        }
+    }
+
+    fun quickCreateKingdom(order: SoldierOrder = _state.value.draftOrder) {
+        val name = _state.value.draftKingdomName.trim()
+            .ifEmpty { ArmyFactory.suggestedKingdomNames.first() }
+        createAndSaveKingdom(name = name, order = order)
+    }
+
+    fun selectDraftOrder(order: SoldierOrder) {
+        _state.update { it.copy(draftOrder = order, errorMessage = null) }
+    }
+
+    fun confirmOrderSelection() {
+        val current = _state.value
+        val route = current.route as? AppRoute.OrderSelection ?: return
+        if (route.isInitialSetup || current.kingdom == null) {
+            val name = current.draftKingdomName.trim()
+                .ifEmpty { ArmyFactory.suggestedKingdomNames.first() }
+            createAndSaveKingdom(name = name, order = current.draftOrder)
+        } else {
+            scope.launch {
+                runCatching {
+                    kingdomRepository.updateOrder(current.draftOrder)
+                }.onSuccess { updated ->
+                    if (updated != null) {
+                        _state.update {
+                            it.copy(
+                                kingdom = updated,
+                                draftOrder = updated.order,
+                                route = AppRoute.Army,
+                                backStack = emptyList(),
+                                statusMessage = "Orden cambiada a ${updated.order.displayName}. Los 16 ID se conservan.",
+                                errorMessage = null
+                            )
+                        }
+                    }
+                }.onFailure { error ->
+                    _state.update {
+                        it.copy(errorMessage = "No se pudo cambiar la orden: ${error.message ?: "error desconocido"}")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun createAndSaveKingdom(name: String, order: SoldierOrder) {
+        val kingdom = ArmyFactory.createKingdom(
+            name = name,
+            order = order,
+            foundedAtEpochMs = clockMs()
+        )
+        scope.launch {
+            runCatching {
+                kingdomRepository.saveKingdom(kingdom)
+            }.onSuccess {
+                _state.update {
+                    it.copy(
+                        kingdom = kingdom,
+                        draftKingdomName = kingdom.name,
+                        draftOrder = kingdom.order,
+                        route = AppRoute.Army,
+                        backStack = emptyList(),
+                        selectedArmySoldierId = ArmyFactory.MARA_ID,
+                        statusMessage = "Reino ${kingdom.name} fundado con 16 soldados.",
+                        errorMessage = null
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(errorMessage = "No se pudo guardar el reino: ${error.message ?: "error desconocido"}")
+                }
+            }
+        }
+    }
+
+    fun openOrderChange() {
+        val existingOrder = _state.value.kingdom?.order ?: SoldierOrder.ONICE
+        _state.update {
+            it.copy(
+                draftOrder = existingOrder,
+                backStack = it.backStack + it.route,
+                route = AppRoute.OrderSelection(isInitialSetup = false),
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun selectArmySoldier(soldierId: String) {
+        _state.update { it.copy(selectedArmySoldierId = soldierId) }
+    }
+
+    fun openSoldierDetail(soldierId: String) {
+        _state.update {
+            it.copy(
+                selectedArmySoldierId = soldierId,
+                backStack = it.backStack + it.route,
+                route = AppRoute.SoldierDetail(soldierId),
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun renameSoldier(soldierId: String, newName: String) {
+        val trimmed = newName.trim().take(ArmyFactory.MAX_SOLDIER_NAME_LENGTH)
+        if (trimmed.isEmpty()) {
+            _state.update { it.copy(errorMessage = "El nombre del soldado no puede estar vacío.") }
+            return
+        }
+        scope.launch {
+            runCatching {
+                kingdomRepository.renameSoldier(soldierId, trimmed)
+            }.onSuccess { updated ->
+                if (updated != null) {
+                    _state.update {
+                        it.copy(
+                            kingdom = updated,
+                            statusMessage = "Nombre guardado: $trimmed (ID $soldierId).",
+                            errorMessage = null
+                        )
+                    }
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(errorMessage = "No se pudo renombrar al soldado: ${error.message ?: "error desconocido"}")
+                }
+            }
+        }
+    }
+
+    fun saveSoldierAppearance(
+        soldierId: String,
+        soldierClass: SoldierClass,
+        appearance: SoldierAppearance
+    ) {
+        scope.launch {
+            runCatching {
+                kingdomRepository.updateSoldierAppearance(soldierId, soldierClass, appearance)
+            }.onSuccess { updated ->
+                if (updated != null) {
+                    val soldierName = updated.soldierById(soldierId)?.name ?: soldierId
+                    _state.update {
+                        it.copy(
+                            kingdom = updated,
+                            statusMessage = "Equipo de ${soldierClass.soldierTitle} guardado para $soldierName.",
+                            errorMessage = null
+                        )
+                    }
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(errorMessage = "No se pudo guardar el equipo: ${error.message ?: "error desconocido"}")
+                }
+            }
+        }
+    }
+
+    fun openMatchSetup() {
+        val current = _state.value
+        if (current.kingdom == null) return
+        if (current.route == AppRoute.MatchBoard) {
+            cancelAiJob()
+            _state.update { it.copy(aiThinking = false) }
+        }
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.MatchSetup,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun startNewMatch(scenario: MatchScenario) {
+        val kingdom = _state.value.kingdom
+        if (kingdom == null) {
+            _state.update { it.copy(errorMessage = "Funda un reino antes de iniciar una partida.") }
+            return
+        }
+        cancelAiJob()
+        val match = runCatching {
+            MatchFactory.createMatch(
+                scenario = scenario,
+                kingdom = kingdom,
+                matchId = "match_${scenario.id}_${clockMs()}_${matchSequence++}"
+            )
+        }.getOrElse { error ->
+            _state.update {
+                it.copy(
+                    aiThinking = false,
+                    errorMessage = "No se pudo preparar la partida: ${error.message ?: "error desconocido"}"
+                )
+            }
+            return
+        }
+        scope.launch {
+            matchMutex.withLock {
+                try {
+                    matchRepository.saveActiveMatch(match)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            aiThinking = false,
+                            errorMessage = "No se pudo guardar la nueva partida: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                val position = MatchEngine.position(match)
+                val outcome = MatchEngine.outcome(match, position)
+                _state.update { current ->
+                    current.copy(
+                        activeMatch = match,
+                        matchPosition = position,
+                        matchOutcome = outcome,
+                        aiThinking = false,
+                        backStack = if (current.route == AppRoute.MatchBoard) {
+                            current.backStack
+                        } else {
+                            current.backStack + current.route
+                        },
+                        route = AppRoute.MatchBoard,
+                        statusMessage = "Nueva partida: ${scenario.title}.",
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun openActiveMatch() {
+        val current = _state.value
+        val match = current.activeMatch ?: return
+        if (current.kingdom == null) return
+        val position = runCatching { MatchEngine.position(match) }.getOrNull() ?: run {
+            _state.update { it.copy(errorMessage = "La partida guardada no es válida.") }
+            return
+        }
+        val outcome = MatchEngine.outcome(match, position)
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.MatchBoard,
+                matchPosition = position,
+                matchOutcome = outcome,
+                aiThinking = false,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+        scheduleAiIfNeeded(match)
+    }
+
+    fun playPlayerMove(move: Move) {
+        val snapshot = _state.value
+        val match = snapshot.activeMatch ?: return
+        if (snapshot.aiThinking) return
+        if (snapshot.matchOutcome !is GameOutcome.Ongoing) return
+        val matchPosition = snapshot.matchPosition ?: MatchEngine.position(match)
+        if (matchPosition.sideToMove != Side.WHITE) return
+        val legalMove = MatchEngine.legalMovesFrom(match, move.from).firstOrNull {
+            it.to == move.to && it.promotion == move.promotion
+        }
+        if (legalMove == null) {
+            _state.update { it.copy(errorMessage = "Movimiento no legal: ${move.uci}.") }
+            return
+        }
+        scope.launch {
+            var accepted: MatchState? = null
+            matchMutex.withLock {
+                val currentState = _state.value
+                val latest = currentState.activeMatch ?: return@withLock
+                if (currentState.aiThinking) return@withLock
+                if (latest.matchId != match.matchId || latest.revision != match.revision) return@withLock
+                val latestPosition = MatchEngine.position(latest)
+                if (latestPosition.sideToMove != Side.WHITE) return@withLock
+                val latestLegal = MatchEngine.legalMovesFrom(latest, legalMove.from).firstOrNull {
+                    it.to == legalMove.to && it.promotion == legalMove.promotion
+                } ?: return@withLock
+                val next = MatchEngine.applyLegalMove(latest, latestPosition, latestLegal)
+                try {
+                    matchRepository.saveActiveMatch(next)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            aiThinking = false,
+                            errorMessage = "No se pudo guardar la jugada. Se conserva el último estado confirmado: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                val position = MatchEngine.position(next)
+                val outcome = MatchEngine.outcome(next, position)
+                _state.update {
+                    it.copy(
+                        activeMatch = next,
+                        matchPosition = position,
+                        matchOutcome = outcome,
+                        aiThinking = false,
+                        statusMessage = null,
+                        errorMessage = null
+                    )
+                }
+                accepted = next
+            }
+            accepted?.let { scheduleAiIfNeeded(it) }
+        }
+    }
+
+    fun claimDraw(claim: DrawClaim) {
+        val snapshot = _state.value
+        val match = snapshot.activeMatch ?: return
+        if (snapshot.aiThinking) return
+        if (snapshot.matchOutcome !is GameOutcome.Ongoing) return
+        val matchPosition = snapshot.matchPosition ?: MatchEngine.position(match)
+        if (matchPosition.sideToMove != Side.WHITE) return
+        scope.launch {
+            matchMutex.withLock {
+                val currentState = _state.value
+                val latest = currentState.activeMatch ?: return@withLock
+                if (latest.matchId != match.matchId || latest.revision != match.revision) return@withLock
+                val next = MatchEngine.claimDraw(latest, claim) ?: return@withLock
+                try {
+                    matchRepository.saveActiveMatch(next)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            errorMessage = "No se pudo guardar la reclamación de tablas: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                val position = MatchEngine.position(next)
+                val outcome = MatchEngine.outcome(next, position)
+                _state.update {
+                    it.copy(
+                        activeMatch = next,
+                        matchPosition = position,
+                        matchOutcome = outcome,
+                        statusMessage = "Tablas reclamadas.",
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleBoardFlip() {
+        val snapshot = _state.value
+        val match = snapshot.activeMatch ?: return
+        scope.launch {
+            matchMutex.withLock {
+                val latest = _state.value.activeMatch ?: return@withLock
+                if (latest.matchId != match.matchId) return@withLock
+                val updated = latest.copy(boardFlipped = !latest.boardFlipped)
+                try {
+                    matchRepository.saveActiveMatch(updated)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            errorMessage = "No se pudo guardar la orientación del tablero: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                _state.update { current ->
+                    if (current.activeMatch?.matchId == updated.matchId) {
+                        current.copy(activeMatch = updated, errorMessage = null)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
+    }
+
+    fun retryAiResponse() {
+        val match = _state.value.activeMatch ?: return
+        scheduleAiIfNeeded(match)
+    }
+
+    internal suspend fun applyAiResult(result: AiEvaluationResult) {
+        matchMutex.withLock {
+            val state = _state.value
+            val current = state.activeMatch ?: return@withLock
+            if (current.matchId != result.matchId || current.revision != result.revision) return@withLock
+            val position = MatchEngine.position(current)
+            if (position.sideToMove != Side.BLACK) return@withLock
+            val outcome = MatchEngine.outcome(current, position)
+            if (outcome !is GameOutcome.Ongoing) return@withLock
+            val legalMove = MatchEngine.legalMovesFrom(current, result.move.from).firstOrNull {
+                it.to == result.move.to && it.promotion == result.move.promotion
+            }
+            if (legalMove == null) {
+                _state.update { latest ->
+                    val active = latest.activeMatch
+                    if (active?.matchId == current.matchId && active.revision == current.revision) {
+                        latest.copy(
+                            aiThinking = false,
+                            errorMessage = "El rival propuso un movimiento no legal. Puedes reintentar."
+                        )
+                    } else {
+                        latest
+                    }
+                }
+                return@withLock
+            }
+            val next = MatchEngine.applyLegalMove(current, position, legalMove)
+            try {
+                matchRepository.saveActiveMatch(next)
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                _state.update { latest ->
+                    val active = latest.activeMatch
+                    if (active?.matchId == current.matchId && active.revision == current.revision) {
+                        latest.copy(
+                            aiThinking = false,
+                            errorMessage = "No se pudo guardar la jugada rival. Se conserva el último estado confirmado: ${error.message ?: "error desconocido"}"
+                        )
+                    } else {
+                        latest
+                    }
+                }
+                return@withLock
+            }
+            val nextPosition = MatchEngine.position(next)
+            val nextOutcome = MatchEngine.outcome(next, nextPosition)
+            _state.update {
+                it.copy(
+                    activeMatch = next,
+                    matchPosition = nextPosition,
+                    matchOutcome = nextOutcome,
+                    aiThinking = false,
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    private fun scheduleAiIfNeeded(match: MatchState) {
+        val state = _state.value
+        if (state.aiThinking) return
+        val activeMatch = state.activeMatch ?: return
+        if (activeMatch.matchId != match.matchId) return
+        if (activeMatch.revision != match.revision) return
+        val position = state.matchPosition ?: return
+        val outcome = state.matchOutcome
+        if (outcome !is GameOutcome.Ongoing) return
+        if (position.sideToMove != Side.BLACK) return
+
+        val request = AiEvaluationRequest(
+            matchId = match.matchId,
+            revision = match.revision,
+            position = position
+        )
+        cancelAiJob()
+        _state.update { current ->
+            if (current.activeMatch?.matchId == match.matchId && current.activeMatch.revision == match.revision) {
+                current.copy(aiThinking = true, errorMessage = null)
+            } else {
+                current
+            }
+        }
+        aiJob = scope.launch {
+            val result = try {
+                evaluateAi(request)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                markAiFailure(
+                    matchId = request.matchId,
+                    revision = request.revision,
+                    message = "No se pudo calcular la jugada rival: ${error.message ?: "error desconocido"}"
+                )
+                return@launch
+            }
+            if (result == null) {
+                markAiFailure(
+                    matchId = request.matchId,
+                    revision = request.revision,
+                    message = "El rival no devolvió una jugada legal. Puedes reintentar."
+                )
+                return@launch
+            }
+            applyAiResult(result)
+        }
+    }
+
+    private fun markAiFailure(matchId: String, revision: Long, message: String) {
+        _state.update { current ->
+            val active = current.activeMatch
+            if (active?.matchId == matchId && active.revision == revision) {
+                current.copy(aiThinking = false, errorMessage = message)
+            } else {
+                current
+            }
+        }
+    }
+
+    private fun cancelAiJob() {
+        aiJob?.cancel()
+        aiJob = null
+    }
+
+    fun openCampaignOverview() {
+        val current = _state.value
+        if (current.kingdom == null) return
+        if (current.route == AppRoute.CampaignOverview) return
+        if (current.route == AppRoute.CampaignBoard) {
+            cancelCampaignAiJob()
+        }
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.CampaignOverview,
+                campaignAiThinking = false,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun startCampaign() {
+        val kingdom = _state.value.kingdom
+        if (kingdom == null) {
+            _state.update { it.copy(errorMessage = "Funda un reino antes de iniciar la campaña.") }
+            return
+        }
+        cancelCampaignAiJob()
+        val campaign = runCatching {
+            CampaignEngine.startCampaign(
+                kingdom = kingdom,
+                campaignId = "campaign_${clockMs()}_${campaignSequence++}"
+            )
+        }.getOrElse { error ->
+            _state.update {
+                it.copy(
+                    campaignAiThinking = false,
+                    errorMessage = "No se pudo preparar la campaña: ${error.message ?: "error desconocido"}"
+                )
+            }
+            return
+        }
+        val position = CampaignEngine.position(campaign)
+        val outcome = CampaignEngine.outcome(campaign, position)
+        scope.launch {
+            campaignMutex.withLock {
+                try {
+                    campaignRepository.saveCampaign(campaign)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            campaignAiThinking = false,
+                            errorMessage = "No se pudo guardar la nueva expedición: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                _state.update { current ->
+                    current.copy(
+                        campaign = campaign,
+                        campaignPosition = position,
+                        campaignOutcome = outcome,
+                        campaignAiThinking = false,
+                        backStack = if (current.route == AppRoute.CampaignBoard) {
+                            current.backStack
+                        } else {
+                            current.backStack + current.route
+                        },
+                        route = AppRoute.CampaignBoard,
+                        statusMessage = "Nueva expedición: capítulo I · ${campaign.chapter.title}.",
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun continueCampaign() {
+        val current = _state.value
+        val campaign = current.campaign ?: return
+        if (current.kingdom == null) return
+        if (campaign.activeBattle == null) {
+            _state.update { it.copy(errorMessage = "La expedición guardada no tiene batalla activa.") }
+            return
+        }
+        val position = runCatching { CampaignEngine.position(campaign) }.getOrNull() ?: run {
+            _state.update { it.copy(errorMessage = "La batalla de campaña guardada no es válida.") }
+            return
+        }
+        val outcome = CampaignEngine.outcome(campaign, position)
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.CampaignBoard,
+                campaignPosition = position,
+                campaignOutcome = outcome,
+                campaignAiThinking = false,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+        scheduleCampaignAiIfNeeded(campaign)
+    }
+
+    fun playCampaignMove(move: Move) {
+        val snapshot = _state.value
+        val campaign = snapshot.campaign ?: return
+        if (snapshot.campaignAiThinking) return
+        if (campaign.status != CampaignStatus.ACTIVE || campaign.resolution != null) return
+        val battle = campaign.activeBattle ?: return
+        val position = snapshot.campaignPosition ?: CampaignEngine.position(campaign)
+        if (position.sideToMove != Side.WHITE) return
+        val outcome = snapshot.campaignOutcome ?: CampaignEngine.outcome(campaign, position)
+        if (outcome !is GameOutcome.Ongoing) return
+        val legalMove = ChessRules.legalMovesFrom(position, move.from).firstOrNull {
+            it.to == move.to && it.promotion == move.promotion
+        }
+        if (legalMove == null) {
+            _state.update { it.copy(errorMessage = "Movimiento no legal: ${move.uci}.") }
+            return
+        }
+        scope.launch {
+            var accepted: CampaignState? = null
+            campaignMutex.withLock {
+                val currentState = _state.value
+                val latest = currentState.campaign ?: return@withLock
+                if (currentState.campaignAiThinking) return@withLock
+                if (latest.campaignId != campaign.campaignId || latest.revision != campaign.revision) {
+                    return@withLock
+                }
+                if (latest.status != CampaignStatus.ACTIVE || latest.resolution != null) return@withLock
+                val latestBattle = latest.activeBattle ?: return@withLock
+                if (latestBattle.matchId != battle.matchId) return@withLock
+                val latestPosition = CampaignEngine.position(latest)
+                if (latestPosition.sideToMove != Side.WHITE) return@withLock
+                val latestLegal = ChessRules.legalMovesFrom(latestPosition, legalMove.from).firstOrNull {
+                    it.to == legalMove.to && it.promotion == legalMove.promotion
+                } ?: return@withLock
+                val next = CampaignEngine.applyLegalMove(latest, latestPosition, latestLegal)
+                try {
+                    campaignRepository.saveCampaign(next)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            campaignAiThinking = false,
+                            errorMessage = "No se pudo guardar la jugada de campaña. Se conserva el último estado confirmado: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                val nextPosition = CampaignEngine.position(next)
+                val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+                _state.update {
+                    it.copy(
+                        campaign = next,
+                        campaignPosition = nextPosition,
+                        campaignOutcome = nextOutcome,
+                        campaignAiThinking = false,
+                        statusMessage = null,
+                        errorMessage = null
+                    )
+                }
+                accepted = next
+            }
+            accepted?.let { scheduleCampaignAiIfNeeded(it) }
+        }
+    }
+
+    fun claimCampaignDraw(claim: DrawClaim) {
+        val snapshot = _state.value
+        val campaign = snapshot.campaign ?: return
+        if (snapshot.campaignAiThinking) return
+        if (campaign.status != CampaignStatus.ACTIVE || campaign.resolution != null) return
+        val position = snapshot.campaignPosition ?: CampaignEngine.position(campaign)
+        if (position.sideToMove != Side.WHITE) return
+        val outcome = snapshot.campaignOutcome ?: CampaignEngine.outcome(campaign, position)
+        if (outcome !is GameOutcome.Ongoing) return
+        scope.launch {
+            campaignMutex.withLock {
+                val currentState = _state.value
+                val latest = currentState.campaign ?: return@withLock
+                if (latest.campaignId != campaign.campaignId || latest.revision != campaign.revision) {
+                    return@withLock
+                }
+                val next = CampaignEngine.claimDraw(latest, claim) ?: return@withLock
+                try {
+                    campaignRepository.saveCampaign(next)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            errorMessage = "No se pudo guardar la reclamación de tablas de campaña: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                val nextPosition = CampaignEngine.position(next)
+                val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+                _state.update {
+                    it.copy(
+                        campaign = next,
+                        campaignPosition = nextPosition,
+                        campaignOutcome = nextOutcome,
+                        campaignAiThinking = false,
+                        statusMessage = "Tablas reclamadas: puedes repetir el capítulo.",
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleCampaignFlip() {
+        val snapshot = _state.value
+        val campaign = snapshot.campaign ?: return
+        val battle = campaign.activeBattle ?: return
+        scope.launch {
+            campaignMutex.withLock {
+                val latest = _state.value.campaign ?: return@withLock
+                val latestBattle = latest.activeBattle ?: return@withLock
+                if (latest.campaignId != campaign.campaignId || latestBattle.matchId != battle.matchId) {
+                    return@withLock
+                }
+                val updated = latest.copy(
+                    activeBattle = latestBattle.copy(boardFlipped = !latestBattle.boardFlipped)
+                )
+                try {
+                    campaignRepository.saveCampaign(updated)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            errorMessage = "No se pudo guardar la orientación del tablero: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                _state.update { current ->
+                    if (current.campaign?.campaignId == updated.campaignId &&
+                        current.campaign.revision == updated.revision
+                    ) {
+                        current.copy(campaign = updated, errorMessage = null)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
+    }
+
+    fun retryCampaignAiResponse() {
+        val campaign = _state.value.campaign ?: return
+        scheduleCampaignAiIfNeeded(campaign)
+    }
+
+    internal suspend fun applyCampaignAiResult(result: CampaignAiResult) {
+        campaignMutex.withLock {
+            val state = _state.value
+            val current = state.campaign ?: return@withLock
+            if (current.campaignId != result.matchId || current.revision != result.revision) return@withLock
+            if (current.status != CampaignStatus.ACTIVE || current.resolution != null) return@withLock
+            val battle = current.activeBattle ?: return@withLock
+            val position = CampaignEngine.position(current)
+            if (position.sideToMove != Side.BLACK) return@withLock
+            val outcome = CampaignEngine.outcome(current, position)
+            if (outcome !is GameOutcome.Ongoing) return@withLock
+            val legalMove = ChessRules.legalMovesFrom(position, result.move.from).firstOrNull {
+                it.to == result.move.to && it.promotion == result.move.promotion
+            }
+            if (legalMove == null) {
+                _state.update { latest ->
+                    val active = latest.campaign
+                    if (active?.campaignId == current.campaignId && active.revision == current.revision) {
+                        latest.copy(
+                            campaignAiThinking = false,
+                            errorMessage = "El rival propuso un movimiento no legal. Puedes reintentar."
+                        )
+                    } else {
+                        latest
+                    }
+                }
+                return@withLock
+            }
+            val next = CampaignEngine.applyLegalMove(current, position, legalMove)
+            try {
+                campaignRepository.saveCampaign(next)
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                _state.update { latest ->
+                    val active = latest.campaign
+                    if (active?.campaignId == current.campaignId && active.revision == current.revision) {
+                        latest.copy(
+                            campaignAiThinking = false,
+                            errorMessage = "No se pudo guardar la jugada rival. Se conserva el último estado confirmado: ${error.message ?: "error desconocido"}"
+                        )
+                    } else {
+                        latest
+                    }
+                }
+                return@withLock
+            }
+            val nextPosition = CampaignEngine.position(next)
+            val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+            _state.update { latest ->
+                val active = latest.campaign
+                if (active?.campaignId == current.campaignId && active.revision == current.revision) {
+                    latest.copy(
+                        campaign = next,
+                        campaignPosition = nextPosition,
+                        campaignOutcome = nextOutcome,
+                        campaignAiThinking = false,
+                        errorMessage = null
+                    )
+                } else {
+                    latest
+                }
+            }
+        }
+    }
+
+    fun nextCampaignChapter() {
+        val snapshot = _state.value
+        val campaign = snapshot.campaign ?: return
+        if (campaign.resolution != CampaignBattleResolution.CHAPTER_CLEARED) return
+        cancelCampaignAiJob()
+        scope.launch {
+            campaignMutex.withLock {
+                val latest = _state.value.campaign ?: return@withLock
+                if (latest.campaignId != campaign.campaignId || latest.revision != campaign.revision) {
+                    return@withLock
+                }
+                val next = CampaignEngine.nextChapter(
+                    latest,
+                    matchId = "${latest.campaignId}_${latest.chapter.next?.id ?: "end"}_${clockMs()}_${campaignSequence++}"
+                ) ?: return@withLock
+                try {
+                    campaignRepository.saveCampaign(next)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            errorMessage = "No se pudo guardar el siguiente capítulo: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                val nextPosition = CampaignEngine.position(next)
+                val nextOutcome = CampaignEngine.outcome(next, nextPosition)
+                _state.update {
+                    it.copy(
+                        campaign = next,
+                        campaignPosition = nextPosition,
+                        campaignOutcome = nextOutcome,
+                        campaignAiThinking = false,
+                        statusMessage = "Capítulo ${next.chapter.roman} iniciado con ${next.roster.aliveCount} supervivientes.",
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    fun retryCampaignChapter() {
+        val snapshot = _state.value
+        val campaign = snapshot.campaign ?: return
+        if (campaign.resolution != CampaignBattleResolution.REPEAT_CHAPTER) return
+        cancelCampaignAiJob()
+        scope.launch {
+            campaignMutex.withLock {
+                val latest = _state.value.campaign ?: return@withLock
+                if (latest.campaignId != campaign.campaignId || latest.revision != campaign.revision) {
+                    return@withLock
+                }
+                val retried = CampaignEngine.retryChapter(
+                    latest,
+                    matchId = "${latest.campaignId}_${latest.chapter.id}_retry_${clockMs()}_${campaignSequence++}"
+                ) ?: return@withLock
+                try {
+                    campaignRepository.saveCampaign(retried)
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    _state.update {
+                        it.copy(
+                            errorMessage = "No se pudo guardar la repetición del capítulo: ${error.message ?: "error desconocido"}"
+                        )
+                    }
+                    return@withLock
+                }
+                val nextPosition = CampaignEngine.position(retried)
+                val nextOutcome = CampaignEngine.outcome(retried, nextPosition)
+                _state.update {
+                    it.copy(
+                        campaign = retried,
+                        campaignPosition = nextPosition,
+                        campaignOutcome = nextOutcome,
+                        campaignAiThinking = false,
+                        statusMessage = "Capítulo ${retried.chapter.roman} repetido desde su entrada sin acumular recursos.",
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+    }
+
+    private fun scheduleCampaignAiIfNeeded(campaign: CampaignState) {
+        val current = _state.value
+        if (current.campaignAiThinking) return
+        val active = current.campaign ?: return
+        if (active.campaignId != campaign.campaignId || active.revision != campaign.revision) return
+        if (active.status != CampaignStatus.ACTIVE || active.resolution != null) return
+        val battle = active.activeBattle ?: return
+        val position = current.campaignPosition ?: return
+        val outcome = current.campaignOutcome
+        if (outcome !is GameOutcome.Ongoing) return
+        if (position.sideToMove != Side.BLACK) return
+
+        val request = CampaignAiRequest(
+            matchId = active.campaignId,
+            revision = active.revision,
+            chapter = active.chapter,
+            position = position,
+            seed = 20260404L + active.revision + active.chapter.order * 101L,
+            timeLimitMs = 350L,
+            maxDepth = 3
+        )
+        cancelCampaignAiJob()
+        _state.update { latest ->
+            if (latest.campaign?.campaignId == active.campaignId && latest.campaign.revision == active.revision) {
+                latest.copy(campaignAiThinking = true, errorMessage = null)
+            } else {
+                latest
+            }
+        }
+        campaignAiJob = scope.launch {
+            val result = try {
+                evaluateCampaignAi(request)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                markCampaignAiFailure(
+                    campaignId = request.matchId,
+                    revision = request.revision,
+                    message = "No se pudo calcular la jugada rival: ${error.message ?: "error desconocido"}"
+                )
+                return@launch
+            }
+            if (result == null) {
+                markCampaignAiFailure(
+                    campaignId = request.matchId,
+                    revision = request.revision,
+                    message = "El rival no devolvió una jugada legal. Puedes reintentar."
+                )
+                return@launch
+            }
+            applyCampaignAiResult(result)
+        }
+    }
+
+    private fun markCampaignAiFailure(campaignId: String, revision: Long, message: String) {
+        _state.update { current ->
+            val active = current.campaign
+            if (active?.campaignId == campaignId && active.revision == revision) {
+                current.copy(campaignAiThinking = false, errorMessage = message)
+            } else {
+                current
+            }
+        }
+    }
+
+    private fun cancelCampaignAiJob() {
+        campaignAiJob?.cancel()
+        campaignAiJob = null
+    }
+
+    fun openSettings() {
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.Settings,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun openFase0Sampler() {
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.Fase0Sampler,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun navigateBack(): Boolean {
+        val current = _state.value
+        val previous = current.backStack.lastOrNull() ?: return false
+        if (current.route == AppRoute.MatchBoard) {
+            cancelAiJob()
+        }
+        if (current.route == AppRoute.CampaignBoard) {
+            cancelCampaignAiJob()
+        }
+        _state.update {
+            it.copy(
+                route = previous,
+                backStack = it.backStack.dropLast(1),
+                aiThinking = if (current.route == AppRoute.MatchBoard) false else it.aiThinking,
+                campaignAiThinking = if (current.route == AppRoute.CampaignBoard) false else it.campaignAiThinking,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+        if (previous == AppRoute.MatchBoard) {
+            _state.value.activeMatch?.let { scheduleAiIfNeeded(it) }
+        }
+        if (previous == AppRoute.CampaignBoard) {
+            _state.value.campaign?.let { scheduleCampaignAiIfNeeded(it) }
+        }
+        return true
+    }
+
+    fun setDarkTheme(enabled: Boolean) {
+        updatePreferences { it.copy(darkTheme = enabled) }
+    }
+
+    fun setReducedMotion(enabled: Boolean) {
+        updatePreferences { it.copy(reducedMotion = enabled) }
+    }
+
+    fun setHighContrast(enabled: Boolean) {
+        updatePreferences { it.copy(highContrast = enabled) }
+    }
+
+    fun resetKingdom() {
+        cancelAiJob()
+        cancelCampaignAiJob()
+        scope.launch {
+            runCatching {
+                kingdomRepository.clear()
+                matchRepository.clearActiveMatch()
+                campaignRepository.clearCampaign()
+            }.onSuccess {
+                _state.update {
+                    it.copy(
+                        kingdom = null,
+                        draftKingdomName = "",
+                        draftOrder = SoldierOrder.ONICE,
+                        route = AppRoute.Foundation,
+                        backStack = emptyList(),
+                        activeMatch = null,
+                        matchPosition = null,
+                        matchOutcome = null,
+                        aiThinking = false,
+                        campaign = null,
+                        campaignPosition = null,
+                        campaignOutcome = null,
+                        campaignAiThinking = false,
+                        statusMessage = "Reino reiniciado. Puedes fundar uno nuevo.",
+                        errorMessage = null
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        aiThinking = false,
+                        campaignAiThinking = false,
+                        errorMessage = "No se pudo reiniciar el reino: ${error.message ?: "error desconocido"}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissMessages() {
+        _state.update { it.copy(statusMessage = null, errorMessage = null) }
+    }
+
+    private fun updatePreferences(transform: (PreferencesState) -> PreferencesState) {
+        val updated = transform(_state.value.preferences)
+        _state.update { it.copy(preferences = updated) }
+        scope.launch {
+            runCatching {
+                preferencesRepository.savePreferences(updated)
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(errorMessage = "No se pudieron guardar los ajustes: ${error.message ?: "error desconocido"}")
+                }
+            }
+        }
+    }
+}

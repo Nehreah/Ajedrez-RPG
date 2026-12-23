@@ -1,0 +1,592 @@
+package com.ajedrezrpg.shared.ui.campaign
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.ajedrezrpg.shared.design.AjedrezCard
+import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
+import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.LocalReducedMotion
+import com.ajedrezrpg.shared.design.LocalSpacing
+import com.ajedrezrpg.shared.design.ScreenTopBar
+import com.ajedrezrpg.shared.design.StatusPill
+import com.ajedrezrpg.shared.domain.army.KingdomProfile
+import com.ajedrezrpg.shared.domain.campaign.CampaignBattleResolution
+import com.ajedrezrpg.shared.domain.campaign.CampaignState
+import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
+import com.ajedrezrpg.shared.domain.chess.ChessRules
+import com.ajedrezrpg.shared.domain.chess.DrawClaim
+import com.ajedrezrpg.shared.domain.chess.GameOutcome
+import com.ajedrezrpg.shared.domain.chess.Move
+import com.ajedrezrpg.shared.domain.chess.Position
+import com.ajedrezrpg.shared.domain.chess.Side
+import com.ajedrezrpg.shared.domain.chess.Square
+import com.ajedrezrpg.shared.ui.board.CoordinatePicker
+import com.ajedrezrpg.shared.ui.board.MatchBoardGrid
+import com.ajedrezrpg.shared.ui.board.PieceInfoCard
+import com.ajedrezrpg.shared.ui.board.PromotionDialog
+import com.ajedrezrpg.shared.ui.board.capturedCount
+import com.ajedrezrpg.shared.ui.board.checkedKingSquare
+import com.ajedrezrpg.shared.ui.board.describeOutcome
+import com.ajedrezrpg.shared.ui.board.drawClaimLabel
+import com.ajedrezrpg.shared.ui.board.lastMoveDescription
+import com.ajedrezrpg.shared.ui.board.lastMoveWasCapture
+
+@Composable
+fun CampaignBoardScreen(
+    kingdom: KingdomProfile,
+    campaign: CampaignState,
+    position: Position,
+    outcome: GameOutcome,
+    aiThinking: Boolean,
+    errorMessage: String?,
+    onPlayerMove: (Move) -> Unit,
+    onToggleFlip: () -> Unit,
+    onOpenSoldierDetail: (String) -> Unit,
+    onClaimDraw: (DrawClaim) -> Unit,
+    onRetryAi: () -> Unit,
+    onNextChapter: () -> Unit,
+    onRetryChapter: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val spacing = LocalSpacing.current
+    val reducedMotion = LocalReducedMotion.current
+    val battle = campaign.activeBattle ?: return
+    val chapter = campaign.chapter
+    val canInteract = !aiThinking &&
+        campaign.status == CampaignStatus.ACTIVE &&
+        campaign.resolution == null &&
+        outcome is GameOutcome.Ongoing &&
+        position.sideToMove == Side.WHITE
+
+    var selectedSquareText by rememberSaveable(campaign.campaignId, battle.matchId) {
+        mutableStateOf<String?>(null)
+    }
+    var promotionFromText by rememberSaveable(campaign.campaignId, battle.matchId) {
+        mutableStateOf<String?>(null)
+    }
+    var promotionToText by rememberSaveable(campaign.campaignId, battle.matchId) {
+        mutableStateOf<String?>(null)
+    }
+    var showCoordinates by rememberSaveable { mutableStateOf(false) }
+    var originFile by rememberSaveable { mutableStateOf("e") }
+    var originRank by rememberSaveable { mutableStateOf("2") }
+    var destinationFile by rememberSaveable { mutableStateOf("e") }
+    var destinationRank by rememberSaveable { mutableStateOf("4") }
+    var coordinateFeedback by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(battle.matchId, battle.revision, campaign.resolution) {
+        selectedSquareText = null
+        promotionFromText = null
+        promotionToText = null
+        coordinateFeedback = null
+    }
+
+    val selectedSquare = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
+    val selectedPiece = selectedSquare?.let { position.board[it] }
+    val legalMovesByTarget: Map<Square, List<Move>> = remember(battle.revision, selectedSquareText, position) {
+        if (selectedSquare != null && selectedPiece?.side == Side.WHITE) {
+            ChessRules.legalMovesFrom(position, selectedSquare).groupBy { it.to }
+        } else {
+            emptyMap()
+        }
+    }
+    val checkSquare = remember(position, outcome) { checkedKingSquare(position, outcome) }
+    val lastMove = battle.lastMove
+    val lastMoveCapture = lastMoveWasCapture(battle)
+
+    fun chooseSquare(square: Square) {
+        val tappedPiece = position.board[square]
+        val currentSelection = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
+        if (currentSelection == null) {
+            if (tappedPiece != null) selectedSquareText = square.algebraic
+            return
+        }
+        if (currentSelection == square) {
+            selectedSquareText = null
+            return
+        }
+        if (canInteract && position.board[currentSelection]?.side == Side.WHITE) {
+            val candidates = ChessRules.legalMovesFrom(position, currentSelection)
+                .filter { it.to == square }
+            if (candidates.isNotEmpty()) {
+                if (candidates.any { it.promotion != null }) {
+                    promotionFromText = currentSelection.algebraic
+                    promotionToText = square.algebraic
+                } else {
+                    onPlayerMove(candidates.first())
+                    selectedSquareText = null
+                }
+                return
+            }
+        }
+        selectedSquareText = if (tappedPiece != null) square.algebraic else null
+    }
+
+    fun applyCoordinateMove() {
+        val origin = Square.tryFromAlgebraic(originFile + originRank)
+        val destination = Square.tryFromAlgebraic(destinationFile + destinationRank)
+        if (origin == null || destination == null) {
+            coordinateFeedback = "Coordenada inválida."
+            return
+        }
+        if (!canInteract) {
+            coordinateFeedback = if (aiThinking) {
+                "Espera a que termine el turno rival."
+            } else {
+                "La batalla ha terminado o está pendiente de resolución."
+            }
+            return
+        }
+        val candidates = ChessRules.legalMovesFrom(position, origin).filter { it.to == destination }
+        if (candidates.isEmpty()) {
+            coordinateFeedback = "Movimiento no legal: ${origin.algebraic} → ${destination.algebraic}."
+            selectedSquareText = origin.algebraic
+            return
+        }
+        if (candidates.any { it.promotion != null }) {
+            selectedSquareText = origin.algebraic
+            promotionFromText = origin.algebraic
+            promotionToText = destination.algebraic
+            coordinateFeedback = null
+        } else {
+            onPlayerMove(candidates.first())
+            selectedSquareText = null
+            coordinateFeedback = null
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
+    ) {
+        ScreenTopBar(
+            title = "Capítulo ${chapter.roman} · ${chapter.title}",
+            subtitle = chapter.subtitle,
+            onBack = onBack,
+            actionLabel = if (battle.boardFlipped) "Vista propia" else "Girar tablero",
+            onAction = onToggleFlip
+        )
+
+        CampaignStatusCard(
+            campaign = campaign,
+            position = position,
+            outcome = outcome,
+            aiThinking = aiThinking,
+            reducedMotion = reducedMotion,
+            canInteract = canInteract,
+            errorMessage = errorMessage,
+            onClaimDraw = onClaimDraw,
+            onRetryAi = onRetryAi,
+            onNextChapter = onNextChapter,
+            onRetryChapter = onRetryChapter,
+            onBack = onBack
+        )
+
+        CampaignProgressCard(campaign = campaign)
+
+        MatchBoardGrid(
+            kingdom = kingdom,
+            position = position,
+            match = battle,
+            lastMove = lastMove,
+            lastMoveCapture = lastMoveCapture,
+            selectedSquare = selectedSquare,
+            legalMovesByTarget = legalMovesByTarget,
+            checkSquare = checkSquare,
+            onSquareClick = ::chooseSquare
+        )
+
+        PieceInfoCard(
+            kingdom = kingdom,
+            selectedSquare = selectedSquare,
+            selectedPiece = selectedPiece,
+            onOpenSoldierDetail = onOpenSoldierDetail,
+            onClearSelection = {
+                selectedSquareText = null
+                promotionFromText = null
+                promotionToText = null
+            }
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            AjedrezSecondaryButton(
+                text = "Girar tablero",
+                onClick = onToggleFlip,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("campaign_flip_board")
+            )
+            AjedrezSecondaryButton(
+                text = if (showCoordinates) "Ocultar coordenadas" else "Selección por coordenadas",
+                onClick = { showCoordinates = !showCoordinates },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("campaign_toggle_coordinate_picker")
+            )
+        }
+
+        if (showCoordinates) {
+            CoordinatePicker(
+                originFile = originFile,
+                originRank = originRank,
+                destinationFile = destinationFile,
+                destinationRank = destinationRank,
+                canInteract = canInteract,
+                feedback = coordinateFeedback,
+                onOriginFile = { originFile = it },
+                onOriginRank = { originRank = it },
+                onDestinationFile = { destinationFile = it },
+                onDestinationRank = { destinationRank = it },
+                onApply = ::applyCoordinateMove
+            )
+        }
+
+        AjedrezCard {
+            Text(
+                text = "Diario de la expedición",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = lastMoveDescription(battle, kingdom) ?: "Aún no hay jugadas en este capítulo.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testTag("campaign_last_move_text")
+            )
+            Text(
+                text = "Jugadas del capítulo: ${battle.moveHistory.size} · Capturas propias: " +
+                    "${capturedCount(battle, Side.WHITE)} · Capturas rivales: " +
+                    "${capturedCount(battle, Side.BLACK)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Capítulo superado: ${campaign.completedChapters.size}/4 · " +
+                    "Prisioneros totales: ${campaign.prisoners.size} · " +
+                    "Revisión: ${campaign.revision} · Batalla: ${battle.matchId}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Text(
+            text = "Toca origen y destino para mover. Cada jugada se guarda antes de confirmar el " +
+                "estado en pantalla; si cierras la app durante el turno rival, se reanudará el cálculo " +
+                "de esa misma revisión.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(spacing.sm))
+    }
+
+    val promotionFrom = promotionFromText?.let { Square.tryFromAlgebraic(it) }
+    val promotionTo = promotionToText?.let { Square.tryFromAlgebraic(it) }
+    if (promotionFrom != null && promotionTo != null) {
+        val promotionOptions = remember(position, promotionFrom, promotionTo) {
+            ChessRules.legalMovesFrom(position, promotionFrom)
+                .filter { it.to == promotionTo && it.promotion != null }
+                .mapNotNull { it.promotion }
+                .distinct()
+        }
+        if (promotionOptions.isNotEmpty()) {
+            PromotionDialog(
+                kingdom = kingdom,
+                piece = position.board[promotionFrom],
+                options = promotionOptions,
+                onSelect = { kind ->
+                    val move = ChessRules.legalMovesFrom(position, promotionFrom).firstOrNull {
+                        it.to == promotionTo && it.promotion == kind
+                    }
+                    if (move != null) {
+                        onPlayerMove(move)
+                    }
+                    promotionFromText = null
+                    promotionToText = null
+                    selectedSquareText = null
+                },
+                onCancel = {
+                    promotionFromText = null
+                    promotionToText = null
+                    selectedSquareText = null
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CampaignStatusCard(
+    campaign: CampaignState,
+    position: Position,
+    outcome: GameOutcome,
+    aiThinking: Boolean,
+    reducedMotion: Boolean,
+    canInteract: Boolean,
+    errorMessage: String?,
+    onClaimDraw: (DrawClaim) -> Unit,
+    onRetryAi: () -> Unit,
+    onNextChapter: () -> Unit,
+    onRetryChapter: () -> Unit,
+    onBack: () -> Unit
+) {
+    val spacing = LocalSpacing.current
+    val chapter = campaign.chapter
+    val resolution = campaign.resolution
+    val outcomePresentation = describeOutcome(outcome)
+
+    AjedrezCard(highlighted = resolution != null || aiThinking) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    StatusPill(
+                        text = when {
+                            resolution != null -> "Capítulo resuelto"
+                            outcomePresentation != null -> "Partida terminada"
+                            aiThinking -> "Turno rival"
+                            position.sideToMove == Side.WHITE -> "Tu turno"
+                            else -> "Turno rival"
+                        },
+                        highlighted = resolution == null &&
+                            !aiThinking &&
+                            outcome is GameOutcome.Ongoing &&
+                            position.sideToMove == Side.WHITE
+                    )
+                    if (outcome is GameOutcome.Ongoing && outcome.inCheck) {
+                        StatusPill(text = "Jaque", highlighted = true)
+                    }
+                }
+                CampaignResolutionText(
+                    campaign = campaign,
+                    position = position,
+                    outcome = outcome,
+                    aiThinking = aiThinking,
+                    resolution = resolution,
+                    outcomePresentation = outcomePresentation
+                )
+                Text(
+                    text = "Objetivo: ${chapter.objective}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (aiThinking && !reducedMotion) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+        }
+
+        when (resolution) {
+            CampaignBattleResolution.CHAPTER_CLEARED -> {
+                val next = chapter.next
+                if (next != null) {
+                    AjedrezPrimaryButton(
+                        text = "Avanzar al capítulo ${next.roman} · ${next.title}",
+                        onClick = onNextChapter,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("next_campaign_chapter")
+                    )
+                }
+            }
+            CampaignBattleResolution.REPEAT_CHAPTER -> {
+                AjedrezPrimaryButton(
+                    text = "Repetir capítulo ${chapter.roman} desde su entrada",
+                    onClick = onRetryChapter,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("retry_campaign_chapter")
+                )
+            }
+            CampaignBattleResolution.EXPEDITION_COMPLETED,
+            CampaignBattleResolution.EXPEDITION_DEFEATED,
+            CampaignBattleResolution.EXPEDITION_WITHDRAWN -> {
+                AjedrezSecondaryButton(
+                    text = "Volver al resumen de la campaña",
+                    onClick = onBack,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("campaign_result_back")
+                )
+            }
+            null -> Unit
+        }
+
+        if (resolution == null && outcome is GameOutcome.Ongoing && canInteract &&
+            outcome.claimableDraws.isNotEmpty()
+        ) {
+            outcome.claimableDraws.forEach { claim ->
+                AjedrezSecondaryButton(
+                    text = drawClaimLabel(claim),
+                    onClick = { onClaimDraw(claim) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("campaign_claim_draw_${claim.name}")
+                )
+            }
+        }
+
+        if (resolution == null && outcome is GameOutcome.Ongoing && !aiThinking &&
+            position.sideToMove == Side.BLACK
+        ) {
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            AjedrezPrimaryButton(
+                text = "Reintentar jugada rival",
+                onClick = onRetryAi,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("campaign_retry_ai")
+            )
+        }
+    }
+}
+
+@Composable
+private fun CampaignResolutionText(
+    campaign: CampaignState,
+    position: Position,
+    outcome: GameOutcome,
+    aiThinking: Boolean,
+    resolution: CampaignBattleResolution?,
+    outcomePresentation: com.ajedrezrpg.shared.ui.board.OutcomePresentation?
+) {
+    val chapter = campaign.chapter
+    if (resolution != null) {
+        val headline: String
+        val detail: String
+        when (resolution) {
+            CampaignBattleResolution.CHAPTER_CLEARED -> {
+                headline = "Capítulo ${chapter.roman} superado"
+                detail = "La expedición avanza con ${campaign.roster.aliveCount} supervivientes y " +
+                    "${campaign.prisoners.size} prisioneros registrados. El siguiente capítulo se guarda al confirmarlo."
+            }
+            CampaignBattleResolution.REPEAT_CHAPTER -> {
+                headline = "Capítulo ${chapter.roman} sin resolver"
+                detail = "Tablas en la batalla. Al repetir se restaura la expedición al inicio del " +
+                    "capítulo, sin conservar bajas, promociones ni prisioneros de este intento."
+            }
+            CampaignBattleResolution.EXPEDITION_COMPLETED -> {
+                headline = "¡Expedición completada!"
+                detail = "Has superado los cuatro capítulos. El registro final conserva los 16 " +
+                    "personajes del reino con sus bajas, promociones y cautivos."
+            }
+            CampaignBattleResolution.EXPEDITION_DEFEATED -> {
+                headline = "Expedición derrotada"
+                detail = "Tu rey ha caído en jaque mate. Puedes iniciar una nueva expedición desde el resumen."
+            }
+            CampaignBattleResolution.EXPEDITION_WITHDRAWN -> {
+                headline = "Expedición cerrada por retirada"
+                detail = "Solo queda tu rey antes del capítulo IV. La retirada cierra la expedición " +
+                    "y recupera la capacidad de reclutamiento para una nueva."
+            }
+        }
+        Text(
+            text = headline,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.testTag("campaign_resolution_headline")
+        )
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("campaign_resolution_detail")
+        )
+    } else if (outcomePresentation != null) {
+        Text(
+            text = outcomePresentation.headline,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = outcomePresentation.detail,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    } else {
+        val turnText = when {
+            aiThinking -> "El rival está calculando una jugada legal…"
+            outcome is GameOutcome.Ongoing && outcome.inCheck && campaign.activeBattle != null &&
+                position.sideToMove == Side.WHITE ->
+                "¡Jaque a tu rey! Solo son legales las jugadas que lo protegen."
+            position.sideToMove == Side.WHITE ->
+                "Selecciona una pieza de tu ejército y elige un destino legal."
+            else -> "El rival debe mover una pieza negra."
+        }
+        Text(
+            text = turnText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun CampaignProgressCard(campaign: CampaignState) {
+    val spacing = LocalSpacing.current
+    val promoted = campaign.roster.aliveSoldiers.count { it.isPromoted }
+    AjedrezCard {
+        Text(
+            text = "Expedición",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            StatusPill(text = "Vivos ${campaign.roster.aliveCount}/16", highlighted = true)
+            StatusPill(text = "Bajas ${campaign.roster.fallenSoldiers.size}")
+            StatusPill(text = "Cautivos ${campaign.prisoners.size}")
+        }
+        if (promoted > 0) {
+            StatusPill(text = "Promociones $promoted")
+        }
+    }
+}

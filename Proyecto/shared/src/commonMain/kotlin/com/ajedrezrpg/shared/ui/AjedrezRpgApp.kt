@@ -1,0 +1,377 @@
+package com.ajedrezrpg.shared.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.ajedrezrpg.shared.data.InMemoryCampaignRepository
+import com.ajedrezrpg.shared.data.InMemoryKingdomRepository
+import com.ajedrezrpg.shared.data.InMemoryMatchRepository
+import com.ajedrezrpg.shared.data.InMemoryPreferencesRepository
+import com.ajedrezrpg.shared.design.AjedrezRpgTheme
+import com.ajedrezrpg.shared.design.LocalSpacing
+import com.ajedrezrpg.shared.design.ScreenTopBar
+import com.ajedrezrpg.shared.domain.army.KingdomRepository
+import com.ajedrezrpg.shared.domain.army.PreferencesRepository
+import com.ajedrezrpg.shared.domain.campaign.CampaignRepository
+import com.ajedrezrpg.shared.domain.chess.MatchRepository
+import com.ajedrezrpg.shared.ui.board.MatchBoardScreen
+import com.ajedrezrpg.shared.ui.board.MatchSetupScreen
+import com.ajedrezrpg.shared.ui.campaign.CampaignBoardScreen
+import com.ajedrezrpg.shared.ui.campaign.CampaignOverviewScreen
+import com.ajedrezrpg.shared.ui.kingdom.FoundationScreen
+import com.ajedrezrpg.shared.ui.kingdom.OrderSelectionScreen
+import com.ajedrezrpg.shared.ui.roster.ArmyScreen
+import com.ajedrezrpg.shared.ui.roster.SoldierDetailScreen
+import com.ajedrezrpg.shared.ui.settings.SettingsScreen
+
+/**
+ * Raíz compartida de la aplicación (Fase 1).
+ * Recibe repositorios por inyección manual para usar Room en Android
+ * e implementaciones en memoria en pruebas o JVM.
+ */
+@Composable
+fun AjedrezRpgApp(
+    kingdomRepository: KingdomRepository = remember { InMemoryKingdomRepository() },
+    preferencesRepository: PreferencesRepository = remember { InMemoryPreferencesRepository() },
+    matchRepository: MatchRepository = remember { InMemoryMatchRepository() },
+    campaignRepository: CampaignRepository = remember { InMemoryCampaignRepository() },
+    clockMs: () -> Long = { 0L }
+) {
+    val scope = rememberCoroutineScope()
+    val stateHolder = remember(kingdomRepository, preferencesRepository, matchRepository, campaignRepository) {
+        AppStateHolder(
+            kingdomRepository = kingdomRepository,
+            preferencesRepository = preferencesRepository,
+            scope = scope,
+            clockMs = clockMs,
+            matchRepository = matchRepository,
+            campaignRepository = campaignRepository
+        )
+    }
+
+    LaunchedEffect(stateHolder) {
+        stateHolder.initialize()
+    }
+
+    val state by stateHolder.state.collectAsState()
+
+    AjedrezRpgTheme(
+        darkTheme = state.preferences.darkTheme,
+        order = state.activeOrder,
+        highContrast = state.preferences.highContrast,
+        reducedMotion = state.preferences.reducedMotion
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+            ) {
+                val feedbackText = state.errorMessage ?: state.statusMessage
+                if (!feedbackText.isNullOrBlank()) {
+                    FeedbackBanner(
+                        text = feedbackText,
+                        isError = state.errorMessage != null,
+                        onDismiss = stateHolder::dismissMessages
+                    )
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    if (state.isLoading) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        when (val route = state.route) {
+                            AppRoute.Foundation -> FoundationScreen(
+                                kingdomName = state.draftKingdomName,
+                                previewOrder = state.draftOrder,
+                                onKingdomNameChange = stateHolder::updateDraftKingdomName,
+                                onSelectSuggestedName = stateHolder::selectSuggestedKingdomName,
+                                onContinueToOrder = { stateHolder.continueToOrderSelection() },
+                                onQuickCreate = { stateHolder.quickCreateKingdom() },
+                                onOpenSettings = stateHolder::openSettings
+                            )
+
+                            is AppRoute.OrderSelection -> OrderSelectionScreen(
+                                kingdomName = state.kingdom?.name ?: state.draftKingdomName,
+                                selectedOrder = state.draftOrder,
+                                isInitialSetup = route.isInitialSetup,
+                                onSelectOrder = stateHolder::selectDraftOrder,
+                                onConfirm = stateHolder::confirmOrderSelection,
+                                onBack = { stateHolder.navigateBack() }
+                            )
+
+                            AppRoute.Army -> {
+                                val kingdom = state.kingdom
+                                if (kingdom != null) {
+                                    ArmyScreen(
+                                        kingdom = kingdom,
+                                        selectedSoldierId = state.selectedArmySoldierId,
+                                        onSelectSoldier = stateHolder::selectArmySoldier,
+                                        onOpenSoldierDetail = stateHolder::openSoldierDetail,
+                                        onChangeOrder = stateHolder::openOrderChange,
+                                        onOpenSettings = stateHolder::openSettings,
+                                        onOpenFase0Sampler = stateHolder::openFase0Sampler,
+                                        onOpenMatchSetup = stateHolder::openMatchSetup,
+                                        onOpenCampaign = stateHolder::openCampaignOverview
+                                    )
+                                } else {
+                                    FoundationScreen(
+                                        kingdomName = state.draftKingdomName,
+                                        previewOrder = state.draftOrder,
+                                        onKingdomNameChange = stateHolder::updateDraftKingdomName,
+                                        onSelectSuggestedName = stateHolder::selectSuggestedKingdomName,
+                                        onContinueToOrder = { stateHolder.continueToOrderSelection() },
+                                        onQuickCreate = { stateHolder.quickCreateKingdom() },
+                                        onOpenSettings = stateHolder::openSettings
+                                    )
+                                }
+                            }
+
+                            is AppRoute.SoldierDetail -> {
+                                val kingdom = state.kingdom
+                                val soldier = kingdom?.soldierById(route.soldierId)
+                                if (kingdom != null && soldier != null) {
+                                    SoldierDetailScreen(
+                                        soldier = soldier,
+                                        order = kingdom.order,
+                                        onRename = { newName ->
+                                            stateHolder.renameSoldier(soldier.id, newName)
+                                        },
+                                        onSaveAppearance = { cls, appearance ->
+                                            stateHolder.saveSoldierAppearance(soldier.id, cls, appearance)
+                                        },
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TextButton(onClick = { stateHolder.navigateBack() }) {
+                                            Text("Volver al ejército")
+                                        }
+                                    }
+                                }
+                            }
+
+                            AppRoute.Settings -> SettingsScreen(
+                                preferences = state.preferences,
+                                hasKingdom = state.kingdom != null,
+                                onDarkThemeChange = stateHolder::setDarkTheme,
+                                onReducedMotionChange = stateHolder::setReducedMotion,
+                                onHighContrastChange = stateHolder::setHighContrast,
+                                onOpenOrderChange = stateHolder::openOrderChange,
+                                onOpenFase0Sampler = stateHolder::openFase0Sampler,
+                                onResetKingdom = stateHolder::resetKingdom,
+                                onBack = { stateHolder.navigateBack() }
+                            )
+
+                            AppRoute.Fase0Sampler -> Column(modifier = Modifier.fillMaxSize()) {
+                                ScreenTopBar(
+                                    title = "Muestrario Fase 0",
+                                    subtitle = "Vista técnica de los 48 sprites 32 × 32",
+                                    onBack = { stateHolder.navigateBack() },
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Fase0SamplerApp()
+                                }
+                            }
+
+                            AppRoute.MatchSetup -> {
+                                val kingdom = state.kingdom
+                                if (kingdom != null) {
+                                    MatchSetupScreen(
+                                        kingdom = kingdom,
+                                        activeMatch = state.activeMatch,
+                                        activePosition = state.matchPosition,
+                                        activeOutcome = state.matchOutcome,
+                                        onStartScenario = stateHolder::startNewMatch,
+                                        onContinueActive = stateHolder::openActiveMatch,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    FoundationScreen(
+                                        kingdomName = state.draftKingdomName,
+                                        previewOrder = state.draftOrder,
+                                        onKingdomNameChange = stateHolder::updateDraftKingdomName,
+                                        onSelectSuggestedName = stateHolder::selectSuggestedKingdomName,
+                                        onContinueToOrder = { stateHolder.continueToOrderSelection() },
+                                        onQuickCreate = { stateHolder.quickCreateKingdom() },
+                                        onOpenSettings = stateHolder::openSettings
+                                    )
+                                }
+                            }
+
+                            AppRoute.CampaignOverview -> {
+                                val kingdom = state.kingdom
+                                if (kingdom != null) {
+                                    CampaignOverviewScreen(
+                                        kingdom = kingdom,
+                                        campaign = state.campaign,
+                                        onStartCampaign = stateHolder::startCampaign,
+                                        onContinueCampaign = stateHolder::continueCampaign,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    FoundationScreen(
+                                        kingdomName = state.draftKingdomName,
+                                        previewOrder = state.draftOrder,
+                                        onKingdomNameChange = stateHolder::updateDraftKingdomName,
+                                        onSelectSuggestedName = stateHolder::selectSuggestedKingdomName,
+                                        onContinueToOrder = { stateHolder.continueToOrderSelection() },
+                                        onQuickCreate = { stateHolder.quickCreateKingdom() },
+                                        onOpenSettings = stateHolder::openSettings
+                                    )
+                                }
+                            }
+
+                            AppRoute.CampaignBoard -> {
+                                val kingdom = state.kingdom
+                                val campaign = state.campaign
+                                val position = state.campaignPosition
+                                val outcome = state.campaignOutcome
+                                if (kingdom != null && campaign != null && position != null && outcome != null) {
+                                    CampaignBoardScreen(
+                                        kingdom = kingdom,
+                                        campaign = campaign,
+                                        position = position,
+                                        outcome = outcome,
+                                        aiThinking = state.campaignAiThinking,
+                                        errorMessage = state.errorMessage,
+                                        onPlayerMove = stateHolder::playCampaignMove,
+                                        onToggleFlip = stateHolder::toggleCampaignFlip,
+                                        onOpenSoldierDetail = stateHolder::openSoldierDetail,
+                                        onClaimDraw = stateHolder::claimCampaignDraw,
+                                        onRetryAi = stateHolder::retryCampaignAiResponse,
+                                        onNextChapter = stateHolder::nextCampaignChapter,
+                                        onRetryChapter = stateHolder::retryCampaignChapter,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TextButton(onClick = { stateHolder.navigateBack() }) {
+                                            Text("Volver a la campaña")
+                                        }
+                                    }
+                                }
+                            }
+
+                            AppRoute.MatchBoard -> {
+                                val kingdom = state.kingdom
+                                val match = state.activeMatch
+                                val position = state.matchPosition
+                                val outcome = state.matchOutcome
+                                if (kingdom != null && match != null && position != null && outcome != null) {
+                                    MatchBoardScreen(
+                                        kingdom = kingdom,
+                                        match = match,
+                                        position = position,
+                                        outcome = outcome,
+                                        aiThinking = state.aiThinking,
+                                        errorMessage = state.errorMessage,
+                                        onPlayerMove = stateHolder::playPlayerMove,
+                                        onToggleFlip = stateHolder::toggleBoardFlip,
+                                        onOpenSoldierDetail = stateHolder::openSoldierDetail,
+                                        onClaimDraw = stateHolder::claimDraw,
+                                        onRetryAi = stateHolder::retryAiResponse,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TextButton(onClick = { stateHolder.navigateBack() }) {
+                                            Text("Volver a las partidas")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedbackBanner(
+    text: String,
+    isError: Boolean,
+    onDismiss: () -> Unit
+) {
+    val spacing = LocalSpacing.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = spacing.md, vertical = spacing.xs),
+        shape = RoundedCornerShape(10.dp),
+        color = if (isError) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.sm, vertical = spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isError) {
+                    MaterialTheme.colorScheme.onError
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Cerrar",
+                    color = if (isError) {
+                        MaterialTheme.colorScheme.onError
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+            }
+        }
+    }
+}

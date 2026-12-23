@@ -5,26 +5,31 @@ package com.ajedrezrpg.shared.domain.army
  */
 enum class SoldierOrder(
     val id: String,
+    val shortName: String,
     val displayName: String,
     val shortDescription: String
 ) {
     ONICE(
         id = "onice",
+        shortName = "Ónice",
         displayName = "Vigilia de Ónice",
         shortDescription = "Acero negro, plumas recortadas y creciente plateada"
     ),
     ALBA(
         id = "alba",
+        shortName = "Alba",
         displayName = "Caballeros del Alba",
         shortDescription = "Marfil, oro, paño azul y disco solar"
     ),
     RAIZ(
         id = "raiz",
+        shortName = "Raíz",
         displayName = "Guardia de la Raíz",
         shortDescription = "Cuero, cobre y hojas escalonadas"
     ),
     ASTROLABIO(
         id = "astro",
+        shortName = "Astrolabio",
         displayName = "Jinetes del Astrolabio",
         shortDescription = "Bronce, índigo y estrella de ocho puntas"
     )

@@ -5,14 +5,18 @@ plugins {
 
 android {
     namespace = "com.ajedrezrpg.android"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.ajedrezrpg.android"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0-fase0"
+        versionCode = 4
+        versionName = "0.4.0-fase4"
     }
 
     buildTypes {
