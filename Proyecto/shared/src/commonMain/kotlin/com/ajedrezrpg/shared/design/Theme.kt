@@ -19,15 +19,15 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 
 object BoardPalette {
-    val LightSquare = Color(0xFFD8CEB8)
-    val DarkSquare = Color(0xFF4B435C)
-    val LightSquareHighContrast = Color(0xFFF0EAD8)
-    val DarkSquareHighContrast = Color(0xFF282235)
-    val SelectionBorder = Color(0xFFECC488)
+    val LightSquare = Color(0xFFECE3CD)
+    val DarkSquare = Color(0xFF1A3128)
+    val LightSquareHighContrast = Color(0xFFF7F2E4)
+    val DarkSquareHighContrast = Color(0xFF0E1D17)
+    val SelectionBorder = Color(0xFFD9B262)
     val SelectionBorderDark = Color(0xFF9E6B21)
 
-    const val LIGHT_SQUARE_HEX = "#D8CEB8"
-    const val DARK_SQUARE_HEX = "#4B435C"
+    const val LIGHT_SQUARE_HEX = "#ECE3CD"
+    const val DARK_SQUARE_HEX = "#1A3128"
 }
 
 @Immutable
@@ -98,23 +98,23 @@ data class AjedrezSpacing(
 
 val AjedrezTypography = Typography(
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = 0.2.sp
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = 0.3.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp
+        fontSize = 17.sp,
+        lineHeight = 23.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -163,19 +163,19 @@ private fun buildDarkColors(
     orderPalette: OrderPalette,
     highContrast: Boolean
 ): ColorScheme = darkColorScheme(
-    primary = if (highContrast) Color(0xFFFFD899) else orderPalette.accentDark,
-    onPrimary = Color(0xFF17130D),
-    primaryContainer = orderPalette.containerDark,
-    onPrimaryContainer = Color(0xFFF7F3EC),
-    secondary = Color(0xFFB3A4C9),
-    onSecondary = Color(0xFF14111E),
-    background = if (highContrast) Color(0xFF0C0A12) else Color(0xFF171523),
-    onBackground = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF3EFE6),
-    surface = if (highContrast) Color(0xFF171422) else Color(0xFF231E33),
-    onSurface = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF3EFE6),
-    surfaceVariant = if (highContrast) Color(0xFF282338) else Color(0xFF3B334B),
-    onSurfaceVariant = if (highContrast) Color(0xFFF0EAF8) else Color(0xFFD7CFE0),
-    outline = if (highContrast) Color(0xFFB4A9C4) else Color(0xFF71667F),
+    primary = if (highContrast) Color(0xFFFFE19C) else Color(0xFFD9B262),
+    onPrimary = Color(0xFF15120A),
+    primaryContainer = if (highContrast) Color(0xFF283A32) else Color(0xFF1E3028),
+    onPrimaryContainer = Color(0xFFF6F0E2),
+    secondary = orderPalette.accentDark,
+    onSecondary = Color(0xFF0E1814),
+    background = if (highContrast) Color(0xFF070F0C) else Color(0xFF0D1915),
+    onBackground = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF2ECE0),
+    surface = if (highContrast) Color(0xFF0F1D18) else Color(0xFF14231E),
+    onSurface = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF2ECE0),
+    surfaceVariant = if (highContrast) Color(0xFF1E332B) else Color(0xFF1B2E27),
+    onSurfaceVariant = if (highContrast) Color(0xFFEAE3D2) else Color(0xFFB7C0B6),
+    outline = if (highContrast) Color(0xFFD9B262) else Color(0xFF7B6B46),
     error = Color(0xFFFF9C9C),
     onError = Color(0xFF330A0A)
 )

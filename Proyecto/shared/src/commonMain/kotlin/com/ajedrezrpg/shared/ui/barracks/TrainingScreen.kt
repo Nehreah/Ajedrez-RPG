@@ -1,22 +1,27 @@
 package com.ajedrezrpg.shared.ui.barracks
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,7 +40,9 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.BoardPalette
 import com.ajedrezrpg.shared.design.LocalSpacing
+import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.ScreenTopBar
 import com.ajedrezrpg.shared.design.SectionHeader
 import com.ajedrezrpg.shared.design.StatusPill
@@ -253,59 +262,122 @@ private fun TrainingBoard(
     legalMoves: List<Move>,
     onSquareClick: (Square) -> Unit
 ) {
-    val spacing = LocalSpacing.current
     val targets = legalMoves.map { it.to }.toSet()
+    val rankLabels = listOf("8", "7", "6", "5", "4", "3", "2", "1")
+    val fileLabels = listOf("a", "b", "c", "d", "e", "f", "g", "h")
+
     AjedrezCard {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (rank in 7 downTo 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    for (file in 0..7) {
-                        val square = Square(file, rank)
-                        val piece = position.board[square]
-                        val isLight = (file + rank) % 2 == 1
-                        val isSelected = selected == square
-                        val isTarget = square in targets
-                        val background = when {
-                            isSelected -> MaterialTheme.colorScheme.primary
-                            isTarget -> MaterialTheme.colorScheme.secondaryContainer
-                            isLight -> MaterialTheme.colorScheme.surfaceVariant
-                            else -> MaterialTheme.colorScheme.surface
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val gridSize = minOf(maxWidth - 26.dp, 360.dp).coerceAtLeast(220.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(
+                        modifier = Modifier
+                            .width(22.dp)
+                            .height(gridSize)
+                    ) {
+                        rankLabels.forEach { rankLabel ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = rankLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MedievalColors.Subtext,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp)
-                                .clickable { onSquareClick(square) }
-                                .testTag("training_square_${square.algebraic}"),
-                            shape = RoundedCornerShape(4.dp),
-                            color = background,
-                            border = BorderStroke(
-                                width = if (isSelected || isTarget) 2.dp else 1.dp,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                                }
-                            )
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (piece != null) {
-                                    Text(
-                                        text = pieceGlyph(piece),
-                                        fontSize = 24.sp,
-                                        textAlign = TextAlign.Center,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            isSelected -> MaterialTheme.colorScheme.onPrimary
-                                            piece.side == Side.WHITE -> MaterialTheme.colorScheme.onSurface
-                                            else -> MaterialTheme.colorScheme.error
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .size(gridSize)
+                            .border(1.5.dp, MedievalColors.GoldMuted)
+                    ) {
+                        for (rank in 7 downTo 0) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            ) {
+                                for (file in 0..7) {
+                                    val square = Square(file, rank)
+                                    val piece = position.board[square]
+                                    val isLight = (file + rank) % 2 == 1
+                                    val isSelected = selected == square
+                                    val isTarget = square in targets
+                                    val background = when {
+                                        isSelected -> MedievalColors.Gold.copy(alpha = 0.45f)
+                                        isLight -> BoardPalette.LightSquare
+                                        else -> BoardPalette.DarkSquare
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .background(background)
+                                            .then(
+                                                if (isSelected) {
+                                                    Modifier.border(2.dp, MedievalColors.Gold)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .clickable { onSquareClick(square) }
+                                            .testTag("training_square_${square.algebraic}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (piece != null) {
+                                            Text(
+                                                text = pieceGlyph(piece),
+                                                fontSize = 24.sp,
+                                                textAlign = TextAlign.Center,
+                                                fontWeight = FontWeight.Bold,
+                                                color = when {
+                                                    piece.side == Side.WHITE && isLight -> Color(0xFF1F2B24)
+                                                    piece.side == Side.WHITE -> Color(0xFFF6F0E2)
+                                                    isLight -> Color(0xFF191522)
+                                                    else -> Color(0xFF0E0B14)
+                                                }
+                                            )
                                         }
-                                    )
+                                        if (isTarget) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(if (piece != null) 14.dp else 11.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (piece != null) Color(0xFFD96A5A).copy(alpha = 0.85f)
+                                                        else Color(0xFF7CA963).copy(alpha = 0.9f)
+                                                    )
+                                            )
+                                        }
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(22.dp))
+                    Row(modifier = Modifier.width(gridSize)) {
+                        fileLabels.forEach { fileLabel ->
+                            Text(
+                                text = fileLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MedievalColors.Subtext,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }

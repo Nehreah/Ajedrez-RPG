@@ -1,6 +1,9 @@
 package com.ajedrezrpg.shared.ui.campaign
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,9 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,16 +28,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.ajedrezrpg.shared.design.AjedrezCard
+import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
-import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.HeroBannerHeader
 import com.ajedrezrpg.shared.design.LocalSpacing
-import com.ajedrezrpg.shared.design.ScreenTopBar
-import com.ajedrezrpg.shared.design.SectionHeader
-import com.ajedrezrpg.shared.design.StatusPill
+import com.ajedrezrpg.shared.design.MedievalColors
+import com.ajedrezrpg.shared.design.MedievalHexButton
+import com.ajedrezrpg.shared.design.MedievalMenuRow
+import com.ajedrezrpg.shared.design.OrnamentalDivider
 import com.ajedrezrpg.shared.domain.army.KingdomProfile
 import com.ajedrezrpg.shared.domain.campaign.CampaignChapter
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
@@ -53,161 +67,220 @@ fun CampaignOverviewScreen(
 ) {
     val spacing = LocalSpacing.current
     var confirmNewExpedition by remember { mutableStateOf(false) }
-    val campaignActive = campaign != null &&
-        campaign.status == CampaignStatus.ACTIVE
+    var showRulesDialog by remember { mutableStateOf(false) }
+    val campaignActive = campaign != null && campaign.status == CampaignStatus.ACTIVE
+
+    val aliveCount = campaign?.roster?.aliveCount ?: kingdom.soldiers.size
+    val fallenCount = campaign?.roster?.fallenSoldiers?.size ?: 0
+    val prisonerCount = campaign?.prisoners?.size ?: 0
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.md)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScreenTopBar(
-            title = "La caída de Eryndor",
-            subtitle = "Campaña offline · ${kingdom.name}",
-            onBack = onBack
+        HeroBannerHeader(
+            order = kingdom.order,
+            onBack = onBack,
+            rightActionLabel = "ⓘ",
+            rightActionTag = "campaign_rules_info",
+            onRightAction = { showRulesDialog = true },
+            bannerHeight = 165.dp
         )
 
-        com.ajedrezrpg.shared.design.RealmBanner(kingdom.order)
-        AjedrezCard(highlighted = campaign != null) {
-            Text(
-                text = "Campaña de cuatro capítulos",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Empiezas con tu formación de 16. Cada batalla es ajedrez real: las bajas " +
-                    "son definitivas en la expedición, las promociones conservan su clase y los " +
-                    "prisioneros mantienen su identidad. Se guarda automáticamente entre capítulos.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (campaign != null) {
-                CampaignSummary(campaign = campaign)
-            }
-        }
-
-        if (progression != null) {
-            AjedrezCard(highlighted = !progression.companyPrepared) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Cuartel y próxima compañía",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${progression.resources.describe()} · " +
-                                if (progression.companyPrepared) {
-                                    "compañía preparada"
-                                } else {
-                                    "compañía por preparar (${catalog.companyPreparationCost.describe()})"
-                                },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    StatusPill(
-                        text = if (progression.companyPrepared) "Lista" else "Por preparar",
-                        highlighted = progression.companyPrepared
-                    )
-                }
-                if (!progression.companyPrepared) {
-                    AjedrezPrimaryButton(
-                        text = "Preparar compañía",
-                        onClick = onPrepareCompany,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("campaign_prepare_company")
-                    )
-                }
-                AjedrezSecondaryButton(
-                    text = "Abrir Cuartel",
-                    onClick = onOpenBarracks,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("campaign_open_barracks")
-                )
-            }
-        }
-
-        if (campaign != null && campaign.activeBattle != null) {
-            when (campaign.resolution) {
-                null -> AjedrezPrimaryButton(
-                    text = "Continuar capítulo ${campaign.chapter.roman}",
-                    onClick = onContinueCampaign,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("continue_campaign_chapter")
-                )
-                else -> AjedrezPrimaryButton(
-                    text = "Ver resultado del capítulo ${campaign.chapter.roman}",
-                    onClick = onContinueCampaign,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("continue_campaign_result")
-                )
-            }
-        }
-
-        AjedrezPrimaryButton(
-            text = if (campaign == null) "Iniciar expedición" else "Nueva expedición",
-            onClick = {
-                if (campaignActive) {
-                    confirmNewExpedition = true
-                } else {
-                    onStartCampaign()
-                }
-            },
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("start_campaign")
-        )
-
-        SectionHeader(
-            title = "Capítulos",
-            subtitle = "Formaciones rivales con identidades propias y conducta diferenciada."
-        )
-
-        CampaignChapter.entries.forEach { chapter ->
-            val completed = campaign?.completedChapters?.contains(chapter) == true
-            val isCurrent = campaign?.chapter == chapter && campaign.status == CampaignStatus.ACTIVE
-            val locked = campaign == null && chapter.order > 1
-            ChapterCard(
-                chapter = chapter,
-                completed = completed,
-                isCurrent = isCurrent,
-                locked = locked
-            )
-        }
-
-        AjedrezCard {
+                .padding(horizontal = spacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
             Text(
-                text = "Reglas de la campaña",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                text = "La caída de Eryndor",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 30.sp
+                ),
+                color = MedievalColors.Cream,
+                textAlign = TextAlign.Center
             )
-            val rules = listOf(
-                "Blancas empiezan. En los capítulos I–III solo tu rey requiere protección y el rival nunca puede capturarlo.",
-                "En I–III, si el rival se queda sin jugadas legales con piezas vivas, se rinde y sus supervivientes se retiran sin generar cautivos.",
-                "Ahogado aliado o repetición en I–III permiten repetir el capítulo desde su entrada sin acumular recursos.",
-                "El capítulo IV usa reglas clásicas; cualquier tablas permite repetir el capítulo.",
-                "Si antes del capítulo IV solo queda tu rey, la expedición se cierra por retirada y podrás iniciar otra con los 16 personajes.",
-                "Cada batalla reinicia captura al paso, contadores y enroque según sigan vivos el rey y las torres originales."
+            Text(
+                text = "Campaña · ${kingdom.name}",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Subtext
             )
-            rules.forEach { rule ->
+
+            OrnamentalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "• $rule",
+                    text = "⚔  $aliveCount/16 soldados",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MedievalColors.Cream
+                )
+                Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+                Text(
+                    text = "✕  $fallenCount bajas",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MedievalColors.Cream
+                )
+                Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+                Text(
+                    text = "⛓  $prisonerCount prisioneros",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MedievalColors.Cream
                 )
             }
+
+            val statusLine = when (campaign?.status) {
+                CampaignStatus.ACTIVE -> when (campaign.resolution) {
+                    null -> "Expedición en curso · Capítulo ${campaign.chapter.roman}"
+                    else -> "Capítulo ${campaign.chapter.roman} · Resolución pendiente"
+                }
+                CampaignStatus.VICTORY -> "Campaña completada · 16 personajes conservados"
+                CampaignStatus.DEFEAT -> "Expedición derrotada · Lista para reiniciar"
+                CampaignStatus.WITHDRAWN -> "Expedición retirada · Lista para reiniciar"
+                null -> "Sin expedición activa · Listos para partir"
+            }
+
+            Text(
+                text = "•  $statusLine",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Gold,
+                modifier = Modifier.testTag("campaign_status_text")
+            )
+
+            if (progression != null && !progression.companyPrepared) {
+                AjedrezPrimaryButton(
+                    text = "Preparar compañía (${catalog.companyPreparationCost.describe()})",
+                    onClick = onPrepareCompany,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("campaign_prepare_company")
+                )
+            }
+
+            if (campaign != null && campaign.activeBattle != null) {
+                val actionText = if (campaign.resolution == null) {
+                    "Continuar expedición"
+                } else {
+                    "Ver resultado (${campaign.chapter.roman})"
+                }
+                val actionTag = if (campaign.resolution == null) {
+                    "continue_campaign_chapter"
+                } else {
+                    "continue_campaign_result"
+                }
+                MedievalHexButton(
+                    text = actionText,
+                    trailingGlyph = "→",
+                    onClick = onContinueCampaign,
+                    modifier = Modifier.testTag(actionTag)
+                )
+            } else {
+                MedievalHexButton(
+                    text = "Iniciar expedición",
+                    trailingGlyph = "→",
+                    onClick = onStartCampaign,
+                    modifier = Modifier.testTag("start_campaign")
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val chapters = CampaignChapter.entries
+                chapters.forEachIndexed { index, chapter ->
+                    val completed = campaign?.completedChapters?.contains(chapter) == true
+                    val isCurrent = campaign?.chapter == chapter && campaign.status == CampaignStatus.ACTIVE
+                    val locked = !completed && !isCurrent && (campaign == null && chapter.order > 1 || campaign != null && chapter.order > campaign.chapter.order)
+                    ChapterTimelineRow(
+                        chapter = chapter,
+                        completed = completed,
+                        isCurrent = isCurrent,
+                        locked = locked,
+                        showConnector = index < chapters.lastIndex
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+
+            MedievalMenuRow(
+                title = "Cuartel",
+                subtitle = if (progression?.companyPrepared == true) {
+                    "Compañía preparada"
+                } else {
+                    "Preparar compañía y recursos"
+                },
+                leadingGlyph = "⛺",
+                onClick = onOpenBarracks,
+                modifier = Modifier.testTag("campaign_open_barracks")
+            )
+
+            if (campaign != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) {
+                            if (campaignActive) confirmNewExpedition = true else onStartCampaign()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .testTag("start_campaign"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(text = "↻", color = MedievalColors.Gold, fontSize = 18.sp)
+                    Text(
+                        text = "Nueva expedición",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = MedievalColors.Cream
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(spacing.md))
         }
-        Spacer(Modifier.height(spacing.sm))
+    }
+
+    if (showRulesDialog) {
+        AlertDialog(
+            onDismissRequest = { showRulesDialog = false },
+            title = { Text("Reglas de la campaña") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val rules = listOf(
+                        "Blancas empiezan. En I–III solo tu rey requiere protección y el rival nunca puede capturarlo.",
+                        "En I–III, si el rival se queda sin jugadas legales con piezas vivas, se rinde sin generar cautivos.",
+                        "Ahogado aliado o repetición en I–III permiten repetir el capítulo sin acumular recursos.",
+                        "El capítulo IV usa reglas clásicas; cualquier tablas permite repetir el capítulo.",
+                        "Si antes del capítulo IV solo queda tu rey, la expedición se cierra por retirada."
+                    )
+                    rules.forEach { rule ->
+                        Text(text = "• $rule", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRulesDialog = false }) {
+                    Text("Entendido")
+                }
+            }
+        )
     }
 
     if (confirmNewExpedition) {
@@ -241,82 +314,92 @@ fun CampaignOverviewScreen(
 }
 
 @Composable
-private fun CampaignSummary(campaign: CampaignState) {
-    val spacing = LocalSpacing.current
-    val fallen = campaign.roster.fallenSoldiers.size
-    val promoted = campaign.roster.aliveSoldiers.count { it.isPromoted }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-    ) {
-        StatusPill(
-            text = "Capítulo ${campaign.chapter.roman}",
-            highlighted = true
-        )
-        StatusPill(text = "Vivos ${campaign.roster.aliveCount}/16")
-        StatusPill(text = "Bajas $fallen")
-        StatusPill(text = "Prisioneros ${campaign.prisoners.size}")
-        if (promoted > 0) StatusPill(text = "Promociones $promoted")
-    }
-    val statusText = when (campaign.status) {
-        CampaignStatus.ACTIVE -> when (campaign.resolution) {
-            null -> "Expedición en curso: turno de juego guardado en el capítulo ${campaign.chapter.roman}."
-            else -> "Capítulo ${campaign.chapter.roman} con resolución pendiente de confirmar."
-        }
-        CampaignStatus.VICTORY -> "¡Campaña completada! Registro final de 16 personajes conservado."
-        CampaignStatus.DEFEAT -> "La expedición fue derrotada. Puedes iniciar una nueva."
-        CampaignStatus.WITHDRAWN -> "La expedición se cerró por retirada. Ya puedes iniciar una nueva."
-    }
-    Text(
-        text = statusText,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testTag("campaign_status_text")
-    )
-}
-
-@Composable
-private fun ChapterCard(
+private fun ChapterTimelineRow(
     chapter: CampaignChapter,
     completed: Boolean,
     isCurrent: Boolean,
-    locked: Boolean
+    locked: Boolean,
+    showConnector: Boolean
 ) {
-    AjedrezCard(highlighted = isCurrent) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.xs)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column(
+            modifier = Modifier.width(48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            StatusPill(text = "Capítulo ${chapter.roman}", highlighted = isCurrent)
-            when {
-                completed -> StatusPill(text = "Completado")
-                isCurrent -> StatusPill(text = "En curso")
-                locked -> StatusPill(text = "Bloqueado")
-                else -> StatusPill(text = "Pendiente")
+            Box(
+                modifier = Modifier.size(44.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = when (chapter) {
+                        CampaignChapter.CHAPTER_I -> "♛"
+                        CampaignChapter.CHAPTER_II -> "♜"
+                        CampaignChapter.CHAPTER_III -> "♝"
+                        CampaignChapter.CHAPTER_IV -> "⚑"
+                    },
+                    fontSize = 26.sp,
+                    color = when {
+                        isCurrent || completed -> MedievalColors.Gold
+                        else -> MedievalColors.Subtext.copy(alpha = 0.55f)
+                    }
+                )
+            }
+            if (showConnector) {
+                Canvas(modifier = Modifier.width(2.dp).height(34.dp)) {
+                    drawLine(
+                        color = MedievalColors.GoldMuted.copy(alpha = 0.7f),
+                        start = Offset(size.width / 2f, 0f),
+                        end = Offset(size.width / 2f, size.height),
+                        strokeWidth = 3f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                    )
+                }
             }
         }
-        Text(
-            text = chapter.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = chapter.subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "Victoria: ${chapter.objective}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = "Conducta rival: ${campaignConductLabel(chapter)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium
-        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 4.dp, bottom = if (showConnector) 14.dp else 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = if (isCurrent || completed) {
+                    "${chapter.roman} · ${chapter.title}"
+                } else {
+                    "Capítulo ${chapter.roman}"
+                },
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 19.sp
+                ),
+                color = if (isCurrent || completed) MedievalColors.Cream else MedievalColors.Subtext
+            )
+            if (isCurrent || completed) {
+                Text(
+                    text = chapter.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MedievalColors.Subtext
+                )
+            }
+            Text(
+                text = when {
+                    completed -> "✓ Completado"
+                    isCurrent -> "En curso"
+                    locked -> "🔒 Bloqueado"
+                    else -> "Pendiente"
+                },
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = if (isCurrent) MedievalColors.Gold else MedievalColors.Subtext.copy(alpha = 0.8f)
+            )
+        }
     }
 }
 

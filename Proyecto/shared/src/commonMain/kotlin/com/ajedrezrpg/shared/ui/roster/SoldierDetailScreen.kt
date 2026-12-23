@@ -1,23 +1,25 @@
 package com.ajedrezrpg.shared.ui.roster
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,291 +27,290 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.FounderFace
+import com.ajedrezrpg.shared.design.HeroBannerHeader
 import com.ajedrezrpg.shared.design.LocalSpacing
-import com.ajedrezrpg.shared.design.ScreenTopBar
-import com.ajedrezrpg.shared.design.SectionHeader
-import com.ajedrezrpg.shared.design.SoldierEmblemBadge
+import com.ajedrezrpg.shared.design.MedievalColors
+import com.ajedrezrpg.shared.design.MedievalHexButton
+import com.ajedrezrpg.shared.design.OrnamentalDivider
 import com.ajedrezrpg.shared.design.SoldierPortrait
-import com.ajedrezrpg.shared.design.StatusPill
-import com.ajedrezrpg.shared.domain.army.ArmorStyle
+import com.ajedrezrpg.shared.design.hasFounderFace
 import com.ajedrezrpg.shared.domain.army.ArmyFactory
-import com.ajedrezrpg.shared.domain.army.EquipmentSlot
-import com.ajedrezrpg.shared.domain.army.SoldierAppearance
-import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.army.SoldierProfile
-import com.ajedrezrpg.shared.domain.army.SoldierSpriteSpec
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Perfil individual de un soldado: identidad, rasgos, origen, emblema, biografía,
+ * edición de nombre y acceso directo a la Armería.
+ */
 @Composable
 fun SoldierDetailScreen(
     soldier: SoldierProfile,
     order: SoldierOrder,
     onRename: (String) -> Unit,
-    onSaveAppearance: (SoldierClass, SoldierAppearance) -> Unit,
+    onOpenArmory: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
+    var editingName by rememberSaveable(soldier.id) { mutableStateOf(false) }
     var draftName by remember(soldier.id, soldier.name) { mutableStateOf(soldier.name) }
-    var previewClass by rememberSaveable(soldier.id) { mutableStateOf(soldier.baseClass) }
-    val savedAppearanceForClass = soldier.appearanceFor(previewClass)
-    var draftArmor by remember(soldier.id, previewClass, savedAppearanceForClass) {
-        mutableStateOf(savedAppearanceForClass.armorStyle)
-    }
-
-    LaunchedEffect(soldier.id, previewClass, savedAppearanceForClass.armorStyle) {
-        draftArmor = savedAppearanceForClass.armorStyle
-    }
-
     val hasUnsavedNameChange = draftName.trim() != soldier.name && draftName.isNotBlank()
-    val hasUnsavedEquipmentChange = draftArmor != savedAppearanceForClass.armorStyle
-    val previewSpec = SoldierSpriteSpec(
-        order = order,
-        soldierClass = previewClass,
-        armorStyle = draftArmor
-    )
-    val previewClasses = if (soldier.baseClass == SoldierClass.PAWN) {
-        listOf(SoldierClass.PAWN, SoldierClass.BISHOP, SoldierClass.KNIGHT, SoldierClass.ROOK, SoldierClass.QUEEN)
-    } else {
-        listOf(soldier.baseClass)
-    }
+    val currentSpec = soldier.spriteSpecFor(order)
+    val armorStyle = soldier.appearanceFor(soldier.baseClass).armorStyle
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(spacing.md)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ScreenTopBar(
-            title = soldier.name,
-            subtitle = "${soldier.baseClass.soldierTitle} (${soldier.baseClass.chessName}) · Casilla ${soldier.startingSquare.uppercase()}",
-            onBack = onBack
+        HeroBannerHeader(
+            order = order,
+            onBack = onBack,
+            rightActionLabel = "✎",
+            rightActionTag = "edit_name_icon",
+            onRightAction = { editingName = !editingName },
+            bannerHeight = 132.dp
         )
 
-        com.ajedrezrpg.shared.design.FounderFace(soldier, 112.dp)
-        // Identidad y rasgos
-        AjedrezCard {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
-            ) {
-                if (soldier.isReferenceCharacter) StatusPill(text = "Fundadora", highlighted = true)
-                SoldierEmblemBadge(emblem = soldier.emblem)
-                soldier.traits.forEach { trait ->
-                    StatusPill(text = trait)
-                }
-            }
-            Text(
-                text = "Origen: ${soldier.origin} · Emblema: ${soldier.emblem.displayName}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = soldier.bioNote,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        // Edición de nombre (conserva ID permanente)
-        AjedrezCard {
-            SectionHeader(
-                title = "Nombre del soldado",
-                subtitle = "Cambiar el nombre conserva su ID (${soldier.id}), su equipo y su historia."
-            )
-            OutlinedTextField(
-                value = draftName,
-                onValueChange = { draftName = it.take(ArmyFactory.MAX_SOLDIER_NAME_LENGTH) },
-                label = { Text("Nombre visible") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("soldier_name_input")
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                AjedrezPrimaryButton(
-                    text = "Guardar nombre",
-                    onClick = { onRename(draftName) },
-                    enabled = hasUnsavedNameChange,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("save_soldier_name")
-                )
-                AjedrezSecondaryButton(
-                    text = "Revertir",
-                    onClick = { draftName = soldier.name },
-                    enabled = draftName != soldier.name
-                )
-            }
-        }
-
-        // Vestidor individual con vista previa antes de guardar
-        AjedrezCard(highlighted = hasUnsavedEquipmentChange) {
-            SectionHeader(
-                title = "Equipo (vista previa)",
-                subtitle = if (hasUnsavedEquipmentChange) {
-                    "Tienes cambios sin confirmar. Pulsa Confirmar para guardarlos o Cancelar para descartarlos."
-                } else {
-                    "La apariencia se guarda por ID y clase, separada de las reglas de juego."
-                }
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                if (hasFounderFace(soldier.id)) {
+                    FounderFace(soldier, 118.dp)
+                } else {
+                    SoldierPortrait(
+                        spec = currentSpec,
+                        soldierId = soldier.id,
+                        size = 118.dp,
+                        isLightSquare = true,
+                        selected = true,
+                        contentDescription = soldier.name
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "❧ ${soldier.name} ❧",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 28.sp
+                        ),
+                        color = MedievalColors.Cream,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "${soldier.baseClass.soldierTitle} · ${soldier.startingSquare.uppercase()}",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = MedievalColors.Subtext,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = if (soldier.isReferenceCharacter) "★" else "♛",
+                        fontSize = 22.sp,
+                        color = MedievalColors.Gold
+                    )
+                    if (soldier.traits.isNotEmpty()) {
+                        Text(
+                            text = soldier.traits.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontStyle = FontStyle.Italic
+                            ),
+                            color = MedievalColors.Subtext,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            OrnamentalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    SoldierPortrait(
-                        spec = previewSpec,
-                        soldierId = soldier.id,
-                        size = 112.dp,
-                        isLightSquare = true,
-                        selected = hasUnsavedEquipmentChange,
-                        contentDescription = "Vista previa sobre casilla clara: ${previewSpec.accessibleDescription}"
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Casilla clara",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.padding(horizontal = 10.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    SoldierPortrait(
-                        spec = previewSpec,
-                        soldierId = soldier.id,
-                        size = 112.dp,
-                        isLightSquare = false,
-                        selected = hasUnsavedEquipmentChange,
-                        contentDescription = "Vista previa sobre casilla oscura: ${previewSpec.accessibleDescription}"
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Casilla oscura",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                InfoBadgePair(label = "Origen", value = soldier.origin)
+                Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.6f))
+                InfoBadgePair(label = "Emblema", value = soldier.emblem.displayName)
             }
 
-            if (previewClasses.size > 1) {
-                Text(
-                    text = "Probar apariencia por clase (promoción):",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs)
-                ) {
-                    previewClasses.forEach { cls ->
-                        FilterChip(
-                            selected = previewClass == cls,
-                            onClick = { previewClass = cls },
-                            label = {
-                                Text(
-                                    if (cls == soldier.baseClass) "${cls.soldierTitle} (base)" else cls.soldierTitle
-                                )
+            Text(
+                text = soldier.bioNote,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Cream.copy(alpha = 0.9f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = spacing.sm)
+            )
+
+            if (editingName) {
+                AjedrezCard {
+                    OutlinedTextField(
+                        value = draftName,
+                        onValueChange = { draftName = it.take(ArmyFactory.MAX_SOLDIER_NAME_LENGTH) },
+                        label = { Text("Nombre visible") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("soldier_name_input")
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        AjedrezPrimaryButton(
+                            text = "Guardar nombre",
+                            onClick = {
+                                onRename(draftName)
+                                editingName = false
                             },
-                            modifier = Modifier.testTag("preview_class_${cls.id}")
+                            enabled = hasUnsavedNameChange,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("save_soldier_name")
+                        )
+                        AjedrezSecondaryButton(
+                            text = "Cancelar",
+                            onClick = {
+                                draftName = soldier.name
+                                editingName = false
+                            }
                         )
                     }
                 }
-                if (!soldier.hasSavedAppearanceFor(previewClass)) {
-                    Text(
-                        text = "Sin variante guardada para ${previewClass.soldierTitle}: se muestra el conjunto base de campaña sin borrar tus preferencias de ${soldier.baseClass.soldierTitle}.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Text(
-                text = "Conjunto:",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                ArmorStyle.entries.forEach { armor ->
-                    FilterChip(
-                        selected = draftArmor == armor,
-                        onClick = { draftArmor = armor },
-                        label = { Text(armor.displayName) },
-                        modifier = Modifier.testTag("select_armor_${armor.id}")
-                    )
-                }
-            }
-            Text(
-                text = "El uniforme es puramente cosmético: no cambia alcance, capturas, turnos ni comportamiento de la IA.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-            ) {
-                AjedrezPrimaryButton(
-                    text = "Confirmar equipo",
-                    onClick = {
-                        onSaveAppearance(
-                            previewClass,
-                            savedAppearanceForClass.copy(armorStyle = draftArmor)
-                        )
-                    },
-                    enabled = hasUnsavedEquipmentChange,
+            } else {
+                Surface(
                     modifier = Modifier
-                        .weight(1f)
-                        .testTag("confirm_equipment")
-                )
-                AjedrezSecondaryButton(
-                    text = "Cancelar",
-                    onClick = { draftArmor = savedAppearanceForClass.armorStyle },
-                    enabled = hasUnsavedEquipmentChange,
-                    modifier = Modifier.testTag("cancel_equipment")
-                )
-            }
-        }
-
-        // Ranuras futuras y explicación de incompatibilidad
-        AjedrezCard {
-            SectionHeader(
-                title = "Piezas individuales (planificadas)",
-                subtitle = "Estado para ${previewClass.soldierTitle}:"
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                EquipmentSlot.entries.forEach { slot ->
-                    val compatible = slot.isCompatibleWith(previewClass)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                        ) {
-                            Text(
-                                text = slot.displayName,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            StatusPill(
-                                text = if (compatible) "Próximamente" else "Incompatible"
-                            )
-                        }
-                        Text(
-                            text = slot.statusDescription(previewClass),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) { editingName = true }
+                        .testTag("open_edit_name"),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MedievalColors.GoldMuted)
+                ) {
+                    Text(
+                        text = "✎  Editar nombre",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = FontFamily.Serif
+                        ),
+                        color = MedievalColors.Cream,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                    )
                 }
             }
+
+            OrnamentalDivider()
+
+            Text(
+                text = "❧  Equipo  ❧",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 22.sp
+                ),
+                color = MedievalColors.Cream
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SoldierPortrait(
+                    spec = currentSpec,
+                    soldierId = soldier.id,
+                    size = 96.dp,
+                    isLightSquare = true,
+                    selected = false,
+                    contentDescription = "Sobre casilla clara: ${currentSpec.accessibleDescription}"
+                )
+                SoldierPortrait(
+                    spec = currentSpec,
+                    soldierId = soldier.id,
+                    size = 96.dp,
+                    isLightSquare = false,
+                    selected = false,
+                    contentDescription = "Sobre casilla oscura: ${currentSpec.accessibleDescription}"
+                )
+            }
+
+            Text(
+                text = "Uniforme de ${armorStyle.displayName.lowercase()}",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Subtext
+            )
+
+            MedievalHexButton(
+                text = "Cambiar equipo",
+                trailingGlyph = "›",
+                onClick = { onOpenArmory(soldier.id) },
+                modifier = Modifier.testTag("open_armory")
+            )
+
+            Spacer(Modifier.height(spacing.lg))
         }
-        Spacer(Modifier.height(spacing.sm))
+    }
+}
+
+@Composable
+private fun InfoBadgePair(
+    label: String,
+    value: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MedievalColors.RibbonBg,
+            border = BorderStroke(1.dp, MedievalColors.GoldMuted)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Serif
+                ),
+                color = MedievalColors.RibbonText,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = FontFamily.Serif
+            ),
+            color = MedievalColors.Cream
+        )
     }
 }

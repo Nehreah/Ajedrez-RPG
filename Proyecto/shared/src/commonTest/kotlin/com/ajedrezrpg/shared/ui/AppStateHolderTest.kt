@@ -100,4 +100,53 @@ class AppStateHolderTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun navegacionYRetrocesoEntrePantallasFuncionaCorrectamente(): Unit = runBlocking {
+        val kingdomRepo = InMemoryKingdomRepository()
+        val prefsRepo = InMemoryPreferencesRepository()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val holder = AppStateHolder(kingdomRepo, prefsRepo, scope)
+            holder.initialize()
+            holder.selectSuggestedKingdomName("Aguas Frías")
+            holder.quickCreateKingdom()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+
+            holder.openCompany()
+            assertIs<AppRoute.Company>(holder.state.value.route)
+
+            holder.openSoldierDetail(ArmyFactory.MARA_ID)
+            assertIs<AppRoute.SoldierDetail>(holder.state.value.route)
+
+            holder.openArmory(ArmyFactory.MARA_ID)
+            assertIs<AppRoute.Armory>(holder.state.value.route)
+
+            assertTrue(holder.navigateBack())
+            assertIs<AppRoute.SoldierDetail>(holder.state.value.route)
+
+            assertTrue(holder.navigateBack())
+            assertIs<AppRoute.Company>(holder.state.value.route)
+
+            assertTrue(holder.navigateBack())
+            assertIs<AppRoute.Army>(holder.state.value.route)
+
+            holder.openDungeon()
+            assertIs<AppRoute.Dungeon>(holder.state.value.route)
+            assertTrue(holder.navigateBack())
+            assertIs<AppRoute.Army>(holder.state.value.route)
+
+            holder.openMatchSetup()
+            assertIs<AppRoute.MatchSetup>(holder.state.value.route)
+            holder.openNearbyDuel()
+            assertIs<AppRoute.NearbyDuel>(holder.state.value.route)
+            assertTrue(holder.navigateBack())
+            assertIs<AppRoute.MatchSetup>(holder.state.value.route)
+            assertTrue(holder.navigateBack())
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            Unit
+        } finally {
+            scope.cancel()
+        }
+    }
 }

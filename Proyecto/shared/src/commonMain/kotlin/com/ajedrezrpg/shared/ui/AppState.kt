@@ -61,7 +61,11 @@ sealed interface AppRoute {
     data object Foundation : AppRoute
     data class OrderSelection(val isInitialSetup: Boolean) : AppRoute
     data object Army : AppRoute
+    data object Company : AppRoute
     data class SoldierDetail(val soldierId: String) : AppRoute
+    data class Armory(val soldierId: String) : AppRoute
+    data object Dungeon : AppRoute
+    data object NearbyDuel : AppRoute
     data object Settings : AppRoute
     data object Fase0Sampler : AppRoute
     data object MatchSetup : AppRoute
@@ -403,12 +407,57 @@ class AppStateHolder(
         _state.update { it.copy(selectedArmySoldierId = soldierId) }
     }
 
+    fun openCompany() {
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.Company,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
     fun openSoldierDetail(soldierId: String) {
         _state.update {
             it.copy(
                 selectedArmySoldierId = soldierId,
                 backStack = it.backStack + it.route,
                 route = AppRoute.SoldierDetail(soldierId),
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun openArmory(soldierId: String) {
+        _state.update {
+            it.copy(
+                selectedArmySoldierId = soldierId,
+                backStack = it.backStack + it.route,
+                route = AppRoute.Armory(soldierId),
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun openDungeon() {
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.Dungeon,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun openNearbyDuel() {
+        _state.update {
+            it.copy(
+                backStack = it.backStack + it.route,
+                route = AppRoute.NearbyDuel,
                 statusMessage = null,
                 errorMessage = null
             )

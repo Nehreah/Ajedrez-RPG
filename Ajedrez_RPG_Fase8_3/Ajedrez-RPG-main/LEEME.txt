@@ -1,2 +1,0 @@
-Ajedrez RPG simple · Fase 8.3 (parcial) · 16 retratos, cuatro órdenes y dos armaduras
-Descomprime todo. Abre GALERIA.html para ver las animaciones, INICIO.html para consultar el plan y Proyecto para compilar. Lee Proyecto/docs/FASE_8.md.

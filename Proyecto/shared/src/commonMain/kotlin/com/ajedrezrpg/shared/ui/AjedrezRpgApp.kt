@@ -49,7 +49,9 @@ import com.ajedrezrpg.shared.ui.campaign.CampaignBoardScreen
 import com.ajedrezrpg.shared.ui.campaign.CampaignOverviewScreen
 import com.ajedrezrpg.shared.ui.kingdom.FoundationScreen
 import com.ajedrezrpg.shared.ui.kingdom.OrderSelectionScreen
+import com.ajedrezrpg.shared.ui.roster.ArmoryScreen
 import com.ajedrezrpg.shared.ui.roster.ArmyScreen
+import com.ajedrezrpg.shared.ui.roster.CompanyScreen
 import com.ajedrezrpg.shared.ui.roster.SoldierDetailScreen
 import com.ajedrezrpg.shared.ui.settings.SettingsScreen
 
@@ -96,6 +98,10 @@ fun AjedrezRpgApp(
     }
 
     val state by stateHolder.state.collectAsState()
+
+    if (state.canNavigateBack && state.route != AppRoute.Dungeon) {
+        handleBack { stateHolder.navigateBack() }
+    }
 
     LaunchedEffect(soundController, state.preferences.sfxVolume, state.preferences.musicVolume) {
         soundController.updateVolumes(
@@ -162,15 +168,13 @@ fun AjedrezRpgApp(
                                 val kingdom = state.kingdom
                                 if (kingdom != null) {
                                     val cases = campaignRepository as? com.ajedrezrpg.shared.domain.words.CaptiveStore
-                                    val dungeon = remember { androidx.compose.runtime.mutableStateOf(false) }
-                                    if (dungeon.value && cases != null) {
-                                        com.ajedrezrpg.shared.ui.captives.DungeonScreen(cases, { dungeon.value = false }, handleBack)
-                                    } else ArmyScreen(
-                                        onOpenDungeon = if (cases == null) null else ({ dungeon.value = true }),
+                                    ArmyScreen(
+                                        onOpenDungeon = if (cases == null) null else stateHolder::openDungeon,
                                         kingdom = kingdom,
                                         selectedSoldierId = state.selectedArmySoldierId,
                                         onSelectSoldier = stateHolder::selectArmySoldier,
                                         onOpenSoldierDetail = stateHolder::openSoldierDetail,
+                                        onOpenCompany = stateHolder::openCompany,
                                         onChangeOrder = stateHolder::openOrderChange,
                                         onOpenSettings = stateHolder::openSettings,
                                         onOpenFase0Sampler = stateHolder::openFase0Sampler,
@@ -191,6 +195,28 @@ fun AjedrezRpgApp(
                                 }
                             }
 
+                            AppRoute.Company -> {
+                                val kingdom = state.kingdom
+                                if (kingdom != null) {
+                                    CompanyScreen(
+                                        kingdom = kingdom,
+                                        selectedSoldierId = state.selectedArmySoldierId,
+                                        onSelectSoldier = stateHolder::selectArmySoldier,
+                                        onOpenSoldierDetail = stateHolder::openSoldierDetail,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TextButton(onClick = { stateHolder.navigateBack() }) {
+                                            Text("Volver")
+                                        }
+                                    }
+                                }
+                            }
+
                             is AppRoute.SoldierDetail -> {
                                 val kingdom = state.kingdom
                                 val soldier = kingdom?.soldierById(route.soldierId)
@@ -201,6 +227,28 @@ fun AjedrezRpgApp(
                                         onRename = { newName ->
                                             stateHolder.renameSoldier(soldier.id, newName)
                                         },
+                                        onOpenArmory = stateHolder::openArmory,
+                                        onBack = { stateHolder.navigateBack() }
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TextButton(onClick = { stateHolder.navigateBack() }) {
+                                            Text("Volver al ejército")
+                                        }
+                                    }
+                                }
+                            }
+
+                            is AppRoute.Armory -> {
+                                val kingdom = state.kingdom
+                                val soldier = kingdom?.soldierById(route.soldierId)
+                                if (kingdom != null && soldier != null) {
+                                    ArmoryScreen(
+                                        soldier = soldier,
+                                        order = kingdom.order,
                                         onSaveAppearance = { cls, appearance ->
                                             stateHolder.saveSoldierAppearance(soldier.id, cls, appearance)
                                         },
@@ -212,7 +260,43 @@ fun AjedrezRpgApp(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         TextButton(onClick = { stateHolder.navigateBack() }) {
-                                            Text("Volver al ejército")
+                                            Text("Volver")
+                                        }
+                                    }
+                                }
+                            }
+
+                            AppRoute.Dungeon -> {
+                                val cases = campaignRepository as? com.ajedrezrpg.shared.domain.words.CaptiveStore
+                                if (cases != null) {
+                                    com.ajedrezrpg.shared.ui.captives.DungeonScreen(
+                                        store = cases,
+                                        back = { stateHolder.navigateBack() },
+                                        handleBack = handleBack
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TextButton(onClick = { stateHolder.navigateBack() }) {
+                                            Text("Volver")
+                                        }
+                                    }
+                                }
+                            }
+
+                            AppRoute.NearbyDuel -> {
+                                val kingdom = state.kingdom
+                                if (kingdom != null && duelScreen != null) {
+                                    duelScreen(kingdom) { stateHolder.navigateBack() }
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        TextButton(onClick = { stateHolder.navigateBack() }) {
+                                            Text("Volver")
                                         }
                                     }
                                 }
@@ -266,11 +350,8 @@ fun AjedrezRpgApp(
                             AppRoute.MatchSetup -> {
                                 val kingdom = state.kingdom
                                 if (kingdom != null) {
-                                    val openDuel = remember { androidx.compose.runtime.mutableStateOf(false) }
-                                    if (openDuel.value && duelScreen != null) {
-                                        duelScreen(kingdom) { openDuel.value = false }
-                                    } else MatchSetupScreen(
-                                        onNearby = if (duelScreen == null) null else ({ openDuel.value = true }),
+                                    MatchSetupScreen(
+                                        onNearby = if (duelScreen == null) null else stateHolder::openNearbyDuel,
                                         kingdom = kingdom,
                                         activeMatch = state.activeMatch,
                                         activePosition = state.matchPosition,

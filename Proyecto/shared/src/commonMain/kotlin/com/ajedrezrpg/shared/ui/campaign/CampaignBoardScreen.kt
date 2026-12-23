@@ -1,5 +1,6 @@
 package com.ajedrezrpg.shared.ui.campaign
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,10 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,14 +30,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.BottomSelectionBar
 import com.ajedrezrpg.shared.design.LocalReducedMotion
 import com.ajedrezrpg.shared.design.LocalSpacing
+import com.ajedrezrpg.shared.design.MedievalColors
+import com.ajedrezrpg.shared.design.OrnamentalDivider
 import com.ajedrezrpg.shared.design.ScreenTopBar
 import com.ajedrezrpg.shared.design.StatusPill
 import com.ajedrezrpg.shared.domain.army.KingdomProfile
@@ -95,6 +110,8 @@ fun CampaignBoardScreen(
         mutableStateOf<String?>(null)
     }
     var showCoordinates by rememberSaveable { mutableStateOf(false) }
+    var showJournal by rememberSaveable { mutableStateOf(false) }
+    var showMoreMenu by rememberSaveable { mutableStateOf(false) }
     var originFile by rememberSaveable { mutableStateOf("e") }
     var originRank by rememberSaveable { mutableStateOf("2") }
     var destinationFile by rememberSaveable { mutableStateOf("e") }
@@ -293,16 +310,94 @@ fun CampaignBoardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.md, vertical = spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                .padding(horizontal = spacing.md, vertical = spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            ScreenTopBar(
-                title = "Capítulo ${chapter.roman} · ${chapter.title}",
-                subtitle = chapter.subtitle,
-                onBack = onBack,
-                actionLabel = if (battle.boardFlipped) "Vista propia" else "Girar tablero",
-                onAction = onToggleFlip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(role = Role.Button, onClick = onBack)
+                        .testTag("nav_back"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹", color = MedievalColors.Cream, fontSize = 28.sp)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "CAPÍTULO ${chapter.roman}",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
+                        color = MedievalColors.Gold
+                    )
+                    Text(
+                        text = chapter.title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 22.sp
+                        ),
+                        color = MedievalColors.Cream,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(role = Role.Button) { showMoreMenu = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("•••", color = MedievalColors.Cream, fontSize = 16.sp)
+                }
+            }
+
+            OrnamentalDivider()
+
+            Text(
+                text = "📖  ${chapter.subtitle}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic
+                ),
+                color = MedievalColors.Subtext,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(text = "⚑", color = MedievalColors.Gold, fontSize = 16.sp)
+                Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+                val rivalLabel = when (chapter) {
+                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_I -> "Isolde"
+                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_II -> "Severin"
+                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_III -> "Guardia del reino"
+                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_IV -> "Oswald"
+                }
+                Text(
+                    text = rivalLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    color = MedievalColors.Cream
+                )
+                Spacer(Modifier.weight(1f))
+                val enemyAlive = position.board.piecesOf(Side.BLACK).size
+                Text(
+                    text = "$enemyAlive piezas activas",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MedievalColors.Subtext
+                )
+            }
 
             if (isWide) {
                 Row(
@@ -339,10 +434,188 @@ fun CampaignBoardScreen(
                     checkSquare = checkSquare,
                     onSquareClick = ::chooseSquare
                 )
-                sideContent()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val turnText = when {
+                        aiThinking -> "Pensando jugada rival…"
+                        campaign.resolution != null -> "Capítulo resuelto"
+                        position.sideToMove == Side.WHITE -> "Tu turno"
+                        else -> "Turno rival"
+                    }
+                    Text(
+                        text = "●  $turnText",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = if (canInteract) Color(0xFF8DB37B) else MedievalColors.Gold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${campaign.roster.aliveCount}/16 soldados · ${campaign.prisoners.size} cautivos",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MedievalColors.Subtext
+                    )
+                }
+
+                if (campaign.resolution != null || outcome !is GameOutcome.Ongoing || errorMessage != null || aiThinking) {
+                    CampaignStatusCard(
+                        campaign = campaign,
+                        position = position,
+                        outcome = outcome,
+                        aiThinking = aiThinking,
+                        reducedMotion = reducedMotion,
+                        canInteract = canInteract,
+                        errorMessage = errorMessage,
+                        onClaimDraw = onClaimDraw,
+                        onRetryAi = onRetryAi,
+                        onNextChapter = onNextChapter,
+                        onRetryChapter = onRetryChapter,
+                        onBack = onBack
+                    )
+                }
+
+                val selectedSoldier = selectedPiece?.takeIf { it.side == Side.WHITE }
+                    ?.let { kingdom.soldierById(it.id.value) }
+                if (selectedSoldier != null) {
+                    BottomSelectionBar(
+                        soldier = selectedSoldier,
+                        order = kingdom.order,
+                        squareLabel = selectedSquare.algebraic,
+                        actionLabel = "Ver ficha →",
+                        onClick = { onOpenSoldierDetail(selectedSoldier.id) }
+                    )
+                } else {
+                    PieceInfoCard(
+                        kingdom = kingdom,
+                        selectedSquare = selectedSquare,
+                        selectedPiece = selectedPiece,
+                        onOpenSoldierDetail = onOpenSoldierDetail,
+                        onClearSelection = {
+                            selectedSquareText = null
+                            promotionFromText = null
+                            promotionToText = null
+                        }
+                    )
+                }
+
+                HorizontalDivider(color = MedievalColors.GoldMuted.copy(alpha = 0.45f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BoardFooterAction(
+                        glyph = "📖",
+                        label = "Diario",
+                        active = showJournal,
+                        onClick = { showJournal = !showJournal }
+                    )
+                    Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+                    BoardFooterAction(
+                        glyph = "⌖",
+                        label = "Objetivo",
+                        active = showCoordinates,
+                        onClick = { showCoordinates = !showCoordinates },
+                        modifier = Modifier.testTag("campaign_toggle_coordinate_picker")
+                    )
+                    Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
+                    BoardFooterAction(
+                        glyph = "↻",
+                        label = "Girar",
+                        active = battle.boardFlipped,
+                        onClick = onToggleFlip,
+                        modifier = Modifier.testTag("campaign_flip_board")
+                    )
+                }
+
+                if (showCoordinates) {
+                    AjedrezCard {
+                        Text(
+                            text = "Objetivo: ${chapter.objective}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Gold
+                        )
+                    }
+                    CoordinatePicker(
+                        originFile = originFile,
+                        originRank = originRank,
+                        destinationFile = destinationFile,
+                        destinationRank = destinationRank,
+                        canInteract = canInteract,
+                        feedback = coordinateFeedback,
+                        onOriginFile = { originFile = it },
+                        onOriginRank = { originRank = it },
+                        onDestinationFile = { destinationFile = it },
+                        onDestinationRank = { destinationRank = it },
+                        onApply = ::applyCoordinateMove
+                    )
+                }
+
+                if (showJournal) {
+                    AjedrezCard {
+                        Text(
+                            text = "Diario de la expedición",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = lastMoveDescription(battle, kingdom) ?: "Aún no hay jugadas en este capítulo.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag("campaign_last_move_text")
+                        )
+                        Text(
+                            text = "Jugadas del capítulo: ${battle.moveHistory.size} · Capturas propias: " +
+                                "${capturedCount(battle, Side.WHITE)} · Capturas rivales: " +
+                                "${capturedCount(battle, Side.BLACK)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    CampaignProgressCard(campaign = campaign)
+                }
             }
             Spacer(Modifier.height(spacing.sm))
         }
+    }
+
+    if (showMoreMenu) {
+        AlertDialog(
+            onDismissRequest = { showMoreMenu = false },
+            title = { Text("Opciones de batalla") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Última jugada: ${lastMoveDescription(battle, kingdom) ?: "ninguna"}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "Objetivo: ${chapter.objective}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMoreMenu = false }) {
+                    Text("Cerrar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showMoreMenu = false
+                        onBack()
+                    }
+                ) {
+                    Text("Salir del tablero")
+                }
+            }
+        )
     }
 
     val promotionFrom = promotionFromText?.let { Square.tryFromAlgebraic(it) }
@@ -623,5 +896,34 @@ private fun CampaignProgressCard(campaign: CampaignState) {
         if (promoted > 0) {
             StatusPill(text = "Promociones $promoted")
         }
+    }
+}
+
+@Composable
+private fun BoardFooterAction(
+    glyph: String,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = glyph,
+            color = if (active) MedievalColors.Gold else MedievalColors.Subtext,
+            fontSize = 16.sp
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Serif),
+            color = if (active) MedievalColors.Gold else MedievalColors.Cream
+        )
     }
 }
