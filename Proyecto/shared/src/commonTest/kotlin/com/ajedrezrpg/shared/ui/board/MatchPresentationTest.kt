@@ -170,5 +170,34 @@ class MatchPresentationTest {
         )
         assertTrue(attackedNotice.isWarning)
         assertTrue(attackedNotice.message.contains("pasaría por f1"))
+
+        // Torre bloqueada en línea recta indica exactamente qué casilla bloquea el paso
+        val rookBlockedPos = ChessRules.fromFen("4k3/8/8/8/8/8/P7/R3K3 w - - 0 1")
+        val rookBlockedNotice = explainIllegalBoardMove(
+            position = rookBlockedPos,
+            outcome = ChessRules.evaluateOutcome(rookBlockedPos),
+            from = Square.fromAlgebraic("a1"),
+            to = Square.fromAlgebraic("a5"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(rookBlockedNotice.isWarning)
+        assertTrue(rookBlockedNotice.message.contains("a2"))
+        assertTrue(rookBlockedNotice.message.contains("bloqueando"))
+
+        // Torre libre en línea recta sí puede moverse en cualquier dirección ortogonal
+        val rookFreePos = ChessRules.fromFen("4k3/8/8/8/3R4/8/8/4K3 w - - 0 1")
+        val rookFreeOutcome = ChessRules.evaluateOutcome(rookFreePos)
+        for (target in listOf("d8", "d1", "a4", "h4")) {
+            val tap = handleBoardSquareTap(
+                position = rookFreePos,
+                outcome = rookFreeOutcome,
+                currentSelection = Square.fromAlgebraic("d4"),
+                tappedSquare = Square.fromAlgebraic(target),
+                canInteract = true,
+                aiThinking = false
+            )
+            assertTrue(tap is BoardTapResult.ExecuteMove, "La torre en d4 debe poder moverse a $target")
+        }
     }
 }

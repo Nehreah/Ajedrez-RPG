@@ -1,0 +1,573 @@
+{
+  "schemaVersion": 1,
+  "spriteCount": 48,
+  "atlasCount": 5,
+  "totalResourceBytes": 7450397,
+  "atlases": [
+    {
+      "file": "line_units.png",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "bytes": 8692
+    },
+    {
+      "file": "march_units.png",
+      "width": 448,
+      "height": 1280,
+      "mode": "RGBA",
+      "bytes": 107079
+    },
+    {
+      "file": "line_faces.png",
+      "width": 1774,
+      "height": 887,
+      "mode": "RGB",
+      "bytes": 1869518
+    },
+    {
+      "file": "officer_faces.png",
+      "width": 1774,
+      "height": 887,
+      "mode": "RGB",
+      "bytes": 2267289
+    },
+    {
+      "file": "realm_views.png",
+      "width": 1536,
+      "height": 1024,
+      "mode": "RGB",
+      "bytes": 3176846
+    }
+  ],
+  "sprites": [
+    {
+      "id": "onice_raso_campana",
+      "file": "onice_raso_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 388
+    },
+    {
+      "id": "onice_raso_gala",
+      "file": "onice_raso_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 417
+    },
+    {
+      "id": "onice_jinete_campana",
+      "file": "onice_jinete_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 470
+    },
+    {
+      "id": "onice_jinete_gala",
+      "file": "onice_jinete_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 483
+    },
+    {
+      "id": "onice_pesado_campana",
+      "file": "onice_pesado_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 386
+    },
+    {
+      "id": "onice_pesado_gala",
+      "file": "onice_pesado_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 382
+    },
+    {
+      "id": "onice_lancero_campana",
+      "file": "onice_lancero_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 423
+    },
+    {
+      "id": "onice_lancero_gala",
+      "file": "onice_lancero_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 451
+    },
+    {
+      "id": "onice_reina_campana",
+      "file": "onice_reina_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 449
+    },
+    {
+      "id": "onice_reina_gala",
+      "file": "onice_reina_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 473
+    },
+    {
+      "id": "onice_rey_campana",
+      "file": "onice_rey_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 470
+    },
+    {
+      "id": "onice_rey_gala",
+      "file": "onice_rey_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 487
+    },
+    {
+      "id": "alba_raso_campana",
+      "file": "alba_raso_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 384
+    },
+    {
+      "id": "alba_raso_gala",
+      "file": "alba_raso_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 410
+    },
+    {
+      "id": "alba_jinete_campana",
+      "file": "alba_jinete_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 470
+    },
+    {
+      "id": "alba_jinete_gala",
+      "file": "alba_jinete_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 486
+    },
+    {
+      "id": "alba_pesado_campana",
+      "file": "alba_pesado_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 387
+    },
+    {
+      "id": "alba_pesado_gala",
+      "file": "alba_pesado_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 383
+    },
+    {
+      "id": "alba_lancero_campana",
+      "file": "alba_lancero_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 426
+    },
+    {
+      "id": "alba_lancero_gala",
+      "file": "alba_lancero_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 449
+    },
+    {
+      "id": "alba_reina_campana",
+      "file": "alba_reina_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 444
+    },
+    {
+      "id": "alba_reina_gala",
+      "file": "alba_reina_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 462
+    },
+    {
+      "id": "alba_rey_campana",
+      "file": "alba_rey_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 464
+    },
+    {
+      "id": "alba_rey_gala",
+      "file": "alba_rey_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 479
+    },
+    {
+      "id": "raiz_raso_campana",
+      "file": "raiz_raso_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 383
+    },
+    {
+      "id": "raiz_raso_gala",
+      "file": "raiz_raso_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 406
+    },
+    {
+      "id": "raiz_jinete_campana",
+      "file": "raiz_jinete_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 469
+    },
+    {
+      "id": "raiz_jinete_gala",
+      "file": "raiz_jinete_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 483
+    },
+    {
+      "id": "raiz_pesado_campana",
+      "file": "raiz_pesado_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 384
+    },
+    {
+      "id": "raiz_pesado_gala",
+      "file": "raiz_pesado_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 381
+    },
+    {
+      "id": "raiz_lancero_campana",
+      "file": "raiz_lancero_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 422
+    },
+    {
+      "id": "raiz_lancero_gala",
+      "file": "raiz_lancero_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 449
+    },
+    {
+      "id": "raiz_reina_campana",
+      "file": "raiz_reina_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 444
+    },
+    {
+      "id": "raiz_reina_gala",
+      "file": "raiz_reina_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 460
+    },
+    {
+      "id": "raiz_rey_campana",
+      "file": "raiz_rey_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 462
+    },
+    {
+      "id": "raiz_rey_gala",
+      "file": "raiz_rey_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 476
+    },
+    {
+      "id": "astro_raso_campana",
+      "file": "astro_raso_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 388
+    },
+    {
+      "id": "astro_raso_gala",
+      "file": "astro_raso_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 408
+    },
+    {
+      "id": "astro_jinete_campana",
+      "file": "astro_jinete_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 469
+    },
+    {
+      "id": "astro_jinete_gala",
+      "file": "astro_jinete_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 482
+    },
+    {
+      "id": "astro_pesado_campana",
+      "file": "astro_pesado_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 383
+    },
+    {
+      "id": "astro_pesado_gala",
+      "file": "astro_pesado_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 379
+    },
+    {
+      "id": "astro_lancero_campana",
+      "file": "astro_lancero_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 422
+    },
+    {
+      "id": "astro_lancero_gala",
+      "file": "astro_lancero_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 447
+    },
+    {
+      "id": "astro_reina_campana",
+      "file": "astro_reina_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 445
+    },
+    {
+      "id": "astro_reina_gala",
+      "file": "astro_reina_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 463
+    },
+    {
+      "id": "astro_rey_campana",
+      "file": "astro_rey_campana.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 464
+    },
+    {
+      "id": "astro_rey_gala",
+      "file": "astro_rey_gala.png",
+      "width": 32,
+      "height": 32,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9375
+      },
+      "bytes": 481
+    }
+  ]
+}

@@ -218,4 +218,39 @@ class ChessEngineTest {
             ChessRules.evaluateOutcome(pos)
         )
     }
+
+    @Test
+    fun todasLasPiezasRespetanSusReglasDeMovimientoYCaptura() {
+        // 1. Peón: avance 1, avance 2 desde fila inicial, captura diagonal y bloqueo frontal.
+        val pawnPos = ChessRules.fromFen("4k3/8/8/8/8/3p4/4P3/4K3 w - - 0 1")
+        val pawnTargets = ChessRules.legalMovesFrom(pawnPos, Square.fromAlgebraic("e2")).map { it.to.algebraic }.toSet()
+        assertEquals(setOf("e3", "e4", "d3"), pawnTargets)
+
+        // 2. Caballo: 8 saltos en L incluso rodeado de piezas aliadas.
+        val knightPos = ChessRules.fromFen("4k3/8/8/3PPP2/3PNP2/3PPP2/8/4K3 w - - 0 1")
+        val knightTargets = ChessRules.legalMovesFrom(knightPos, Square.fromAlgebraic("e4")).map { it.to.algebraic }.toSet()
+        assertEquals(setOf("d6", "f6", "c5", "g5", "c3", "g3", "d2", "f2"), knightTargets)
+
+        // 3. Alfil: 4 diagonales con bloqueo aliado y captura enemiga.
+        val bishopPos = ChessRules.fromFen("4k3/8/6p1/8/4B3/3P4/8/4K3 w - - 0 1")
+        val bishopTargets = ChessRules.legalMovesFrom(bishopPos, Square.fromAlgebraic("e4")).map { it.to.algebraic }.toSet()
+        assertEquals(setOf("f5", "g6", "d5", "c6", "b7", "a8", "f3", "g2", "h1"), bishopTargets)
+
+        // 4. Torre: 4 direcciones en línea recta con bloqueo aliado y captura enemiga.
+        val rookPos = ChessRules.fromFen("4k3/8/4p3/8/1P2R3/8/4P3/4K3 w - - 0 1")
+        val rookTargets = ChessRules.legalMovesFrom(rookPos, Square.fromAlgebraic("e4")).map { it.to.algebraic }.toSet()
+        assertEquals(setOf("e5", "e6", "e3", "d4", "c4", "f4", "g4", "h4"), rookTargets)
+
+        // 5. Dama: 8 direcciones (ortogonales + diagonales) sin atravesar piezas.
+        val queenPos = ChessRules.fromFen("4k3/8/4p3/8/3PQ3/8/8/4K3 w - - 0 1")
+        val queenTargets = ChessRules.legalMovesFrom(queenPos, Square.fromAlgebraic("e4")).map { it.to.algebraic }.toSet()
+        assertTrue("e5" in queenTargets && "e6" in queenTargets && "e7" !in queenTargets)
+        assertTrue("c4" !in queenTargets && "d4" !in queenTargets)
+        assertTrue("a8" in queenTargets && "h7" in queenTargets && "h1" in queenTargets)
+
+        // 6. Rey: casillas adyacentes seguras y exclusión de casilla atacada.
+        val kingPos = ChessRules.fromFen("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1")
+        val kingTargets = ChessRules.legalMovesFrom(kingPos, Square.fromAlgebraic("e1")).map { it.to.algebraic }.toSet()
+        assertEquals(setOf("e2"), kingTargets)
+    }
 }

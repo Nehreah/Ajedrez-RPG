@@ -1,5 +1,11 @@
 package com.ajedrezrpg.shared.design
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,6 +107,9 @@ fun HeroBannerHeader(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             RealmBanner(order = order)
+            if (!LocalReducedMotion.current) {
+                OrderAtmosphereOverlay(order = order)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -502,6 +512,40 @@ fun BottomSelectionBar(
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Gold
+            )
+        }
+    }
+}
+
+@Composable
+private fun OrderAtmosphereOverlay(order: SoldierOrder) {
+    val transition = rememberInfiniteTransition()
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        )
+    )
+    val moteColor = when (order) {
+        SoldierOrder.ONICE -> Color(0xFFC8B8E6)
+        SoldierOrder.ALBA -> Color(0xFFF3D48A)
+        SoldierOrder.RAIZ -> Color(0xFFB5E07A)
+        SoldierOrder.ASTROLABIO -> Color(0xFF9AC9F5)
+    }
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val seeds = listOf(0.12f, 0.27f, 0.43f, 0.58f, 0.74f, 0.88f)
+        seeds.forEachIndexed { idx, xRatio ->
+            val drift = (phase + idx * 0.17f) % 1f
+            val x = size.width * xRatio + kotlin.math.sin((drift * 6.28f).toDouble()).toFloat() * 10f
+            val y = size.height * (1f - drift)
+            val alpha = kotlin.math.sin((drift * 3.1415f).toDouble()).toFloat().coerceIn(0f, 1f) * 0.55f
+            val radius = (2.2f + (idx % 3) * 0.9f).dp.toPx()
+            drawCircle(
+                color = moteColor.copy(alpha = alpha),
+                radius = radius,
+                center = Offset(x, y)
             )
         }
     }

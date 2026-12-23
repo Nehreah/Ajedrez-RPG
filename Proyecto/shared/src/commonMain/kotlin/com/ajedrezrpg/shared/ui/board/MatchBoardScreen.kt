@@ -824,12 +824,20 @@ internal fun MatchBoardGrid(
                 Column(
                     modifier = Modifier
                         .size(gridSize)
-                        .border(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                        .border(2.5.dp, MedievalColors.Gold)
+                        .padding(1.5.dp)
+                        .border(1.5.dp, Color(0xFF2B2115))
                 ) {
-                    rows.forEach { rowSquares ->
+                    rows.forEachIndexed { rowIndex, rowSquares ->
+                        val isMovingRow = moving?.to?.rank == rowSquares.first().rank
+                        val isSelectedRow = selectedSquare?.rank == rowSquares.first().rank
                         Row(
                             modifier = Modifier
-                                .zIndex(if (moving?.to?.rank == rowSquares.first().rank) 1f else 0f)
+                                .zIndex(
+                                    rowIndex.toFloat() +
+                                        (if (isMovingRow) 10f else 0f) +
+                                        (if (isSelectedRow) 5f else 0f)
+                                )
                                 .weight(1f)
                                 .fillMaxWidth()
                         ) {
@@ -907,6 +915,7 @@ private fun MatchSquare(
     modifier: Modifier = Modifier
 ) {
     val highContrast = LocalHighContrast.current
+    val reducedMotion = LocalReducedMotion.current
     val baseColor = when {
         isLightSquare && highContrast -> BoardPalette.LightSquareHighContrast
         !isLightSquare && highContrast -> BoardPalette.DarkSquareHighContrast
@@ -987,30 +996,108 @@ private fun MatchSquare(
             )
         }
 
+        // Bisel sutil 2.5D de casilla (luz arriba/izquierda, sombra abajo/derecha)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val bevel = 1.dp.toPx()
+            drawLine(
+                color = Color.White.copy(alpha = if (isLightSquare) 0.24f else 0.08f),
+                start = Offset(0f, bevel / 2f),
+                end = Offset(w, bevel / 2f),
+                strokeWidth = bevel
+            )
+            drawLine(
+                color = Color.Black.copy(alpha = if (isLightSquare) 0.14f else 0.28f),
+                start = Offset(0f, h - bevel / 2f),
+                end = Offset(w, h - bevel / 2f),
+                strokeWidth = bevel
+            )
+        }
+
         if (piece != null) {
             val spec = remember(kingdom, piece) { spriteSpecForPiece(kingdom, piece) }
             val token = if (piece.side == Side.WHITE) CircleShape else RoundedCornerShape(1.dp)
+            val t = if (motion != null) frame / 6f else 1f
+            val hop = if (motion != null) 4f * t * (1f - t) else 0f
+            val liftFactor = when {
+                motion != null -> hop * (if (piece.kind == PieceKind.KNIGHT) 0.34f else 0.08f)
+                selected && !reducedMotion -> 0.08f
+                else -> 0f
+            }
+
+            // Sombra proyectada y peana 2.5D anclada a la casilla
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val baseCx = w * 0.5f + if (motion != null) {
+                    direction * (motion.from.file - motion.to.file) * w * (if (piece.kind == PieceKind.ROOK) 1f - t * t else 1f - t)
+                } else 0f
+                val baseCy = h * 0.84f + if (motion != null) {
+                    direction * (motion.to.rank - motion.from.rank) * h * (if (piece.kind == PieceKind.ROOK) 1f - t * t else 1f - t)
+                } else 0f
+
+                val shadowScale = (1f - liftFactor * 0.55f).coerceIn(0.65f, 1f)
+                val shadowW = w * 0.56f * shadowScale
+                val shadowH = h * 0.18f * shadowScale
+                drawOval(
+                    color = Color.Black.copy(alpha = 0.36f * shadowScale),
+                    topLeft = Offset(baseCx - shadowW / 2f + w * 0.03f, baseCy - shadowH / 2f + h * 0.03f),
+                    size = androidx.compose.ui.geometry.Size(shadowW, shadowH)
+                )
+
+                // Peana con grosor 2.5D
+                val pedW = w * 0.54f
+                val pedH = h * 0.16f
+                val pedY = baseCy - pedH / 2f - h * liftFactor * 0.35f
+                val pedThickness = h * 0.055f
+                val pedTopColor = if (piece.side == Side.WHITE) Color(0xFFE7D7B1) else Color(0xFF2B273A)
+                val pedSideColor = if (piece.side == Side.WHITE) Color(0xFF9C8454) else Color(0xFF14111D)
+                val pedRimColor = if (selected) {
+                    MedievalColors.Gold
+                } else if (piece.side == Side.WHITE) {
+                    Color(0xFFC5A35A)
+                } else {
+                    Color(0xFF7B7394)
+                }
+
+                drawOval(
+                    color = pedSideColor,
+                    topLeft = Offset(baseCx - pedW / 2f, pedY + pedThickness),
+                    size = androidx.compose.ui.geometry.Size(pedW, pedH)
+                )
+                drawOval(
+                    color = pedTopColor,
+                    topLeft = Offset(baseCx - pedW / 2f, pedY),
+                    size = androidx.compose.ui.geometry.Size(pedW, pedH)
+                )
+                drawOval(
+                    color = pedRimColor,
+                    topLeft = Offset(baseCx - pedW / 2f, pedY),
+                    size = androidx.compose.ui.geometry.Size(pedW, pedH),
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+            }
+
             Box(Modifier.fillMaxSize().graphicsLayer {
                 if (motion != null) {
-                    val t = frame / 6f
-                    val hop = 4f * t * (1f - t)
-                    val distance = if (piece.kind == PieceKind.ROOK) 1f - t*t else 1f - t
+                    val distance = if (piece.kind == PieceKind.ROOK) 1f - t * t else 1f - t
                     translationX = direction * (motion.from.file - motion.to.file) * size.width * distance
                     translationY = direction * (motion.to.rank - motion.from.rank) * size.height * distance -
-                        size.height * hop * (if (piece.kind == PieceKind.KNIGHT) .32f else .055f)
+                        size.height * (0.06f + liftFactor)
                     if (motion.promotion != null) {
                         scaleX = 1f + .10f * hop
                         scaleY = scaleX
                     }
                 } else {
                     translationX = 0f
-                    translationY = 0f
-                    scaleX = 1f
-                    scaleY = 1f
+                    translationY = -size.height * (0.06f + liftFactor)
+                    scaleX = if (selected && !reducedMotion) 1.04f else 1f
+                    scaleY = scaleX
                 }
             }) {
-                UnitImage(spec, piece.id.value, null, Modifier.fillMaxSize().padding(2.dp), frame)
-                Box(Modifier.align(Alignment.BottomEnd).padding(2.dp).size(10.dp)
+                UnitImage(spec, piece.id.value, null, Modifier.fillMaxSize().padding(3.dp), frame)
+                Box(Modifier.align(Alignment.BottomEnd).padding(2.dp).size(9.dp)
                     .clip(token)
                     .background(if (piece.side == Side.WHITE) Color(0xFFFFF5DC) else Color(0xFF141123))
                     .border(1.dp, if (piece.side == Side.WHITE) Color.Black else Color.White, token))

@@ -318,6 +318,39 @@ fun explainIllegalBoardMove(
         )
     }
 
+    // Si es una pieza deslizante (Torre, Alfil, Dama) en línea válida, indicar qué casilla la bloquea
+    val df = to.file - from.file
+    val dr = to.rank - from.rank
+    val isStraight = (df == 0 && dr != 0) || (dr == 0 && df != 0)
+    val isDiagonal = kotlin.math.abs(df) == kotlin.math.abs(dr) && df != 0
+    val matchesRay = when (piece.kind) {
+        PieceKind.ROOK -> isStraight
+        PieceKind.BISHOP -> isDiagonal
+        PieceKind.QUEEN -> isStraight || isDiagonal
+        else -> false
+    }
+    if (matchesRay) {
+        val stepF = df.coerceIn(-1, 1)
+        val stepR = dr.coerceIn(-1, 1)
+        var cur = from.offset(stepF, stepR)
+        while (cur != null && cur != to) {
+            if (!position.board.isEmpty(cur)) {
+                return BoardNotice(
+                    "No puedes mover ${piece.kind.spanishName} a ${to.algebraic}: hay una pieza en ${cur.algebraic} bloqueando el camino.",
+                    isWarning = true
+                )
+            }
+            cur = cur.offset(stepF, stepR)
+        }
+        val destPiece = position.board[to]
+        if (destPiece != null && destPiece.side == piece.side) {
+            return BoardNotice(
+                "No puedes mover ${piece.kind.spanishName} a ${to.algebraic}: esa casilla está ocupada por una pieza tuya.",
+                isWarning = true
+            )
+        }
+    }
+
     return BoardNotice(
         "${piece.kind.spanishName} en ${from.algebraic} no puede moverse a ${to.algebraic}.",
         isWarning = true
