@@ -1,12 +1,14 @@
 package com.ajedrezrpg.shared.ui.board
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
-import com.ajedrezrpg.shared.design.UnitImage
+import com.ajedrezrpg.shared.design.UnitMotionState
+import com.ajedrezrpg.shared.design.UnitRenderer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -859,6 +860,7 @@ internal fun MatchBoardGrid(
                                     motion = moving?.takeIf { it.to == square },
                                     direction = if (match.boardFlipped) -1 else 1,
                                     frame = if (moving?.to == square) step else 0,
+                                    moveCount = match.moveHistory.size,
                                     onClick = { onSquareClick(square) },
                                     modifier = Modifier
                                         .zIndex(if (moving?.to == square) 1f else 0f)
@@ -911,6 +913,7 @@ private fun MatchSquare(
     motion: Move?,
     direction: Int,
     frame: Int,
+    moveCount: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -976,6 +979,18 @@ private fun MatchSquare(
         if (isCheckSquare) add("Jaque")
     }.joinToString(", ")
 
+    // Destello breve de captura/jaque; en movimiento reducido queda estático.
+    val focusFlash = remember { Animatable(0f) }
+    LaunchedEffect(moveCount, isCheckSquare, isLastMoveCaptureSquare, reducedMotion) {
+        if (!reducedMotion && (isCheckSquare || isLastMoveCaptureSquare)) {
+            focusFlash.snapTo(1f)
+            focusFlash.animateTo(0f, tween(durationMillis = 520))
+        } else {
+            focusFlash.snapTo(0f)
+        }
+    }
+    val flash = focusFlash.value
+
     Box(
         modifier = modifier
             .background(baseColor)
@@ -1017,91 +1032,28 @@ private fun MatchSquare(
 
         if (piece != null) {
             val spec = remember(kingdom, piece) { spriteSpecForPiece(kingdom, piece) }
-            val token = if (piece.side == Side.WHITE) CircleShape else RoundedCornerShape(1.dp)
-            val t = if (motion != null) frame / 6f else 1f
-            val hop = if (motion != null) 4f * t * (1f - t) else 0f
-            val liftFactor = when {
-                motion != null -> hop * (if (piece.kind == PieceKind.KNIGHT) 0.34f else 0.08f)
-                selected && !reducedMotion -> 0.08f
-                else -> 0f
-            }
-
-            // Sombra proyectada y peana 2.5D anclada a la casilla
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val baseCx = w * 0.5f + if (motion != null) {
-                    direction * (motion.from.file - motion.to.file) * w * (if (piece.kind == PieceKind.ROOK) 1f - t * t else 1f - t)
-                } else 0f
-                val baseCy = h * 0.84f + if (motion != null) {
-                    direction * (motion.to.rank - motion.from.rank) * h * (if (piece.kind == PieceKind.ROOK) 1f - t * t else 1f - t)
-                } else 0f
-
-                val shadowScale = (1f - liftFactor * 0.55f).coerceIn(0.65f, 1f)
-                val shadowW = w * 0.56f * shadowScale
-                val shadowH = h * 0.18f * shadowScale
-                drawOval(
-                    color = Color.Black.copy(alpha = 0.36f * shadowScale),
-                    topLeft = Offset(baseCx - shadowW / 2f + w * 0.03f, baseCy - shadowH / 2f + h * 0.03f),
-                    size = androidx.compose.ui.geometry.Size(shadowW, shadowH)
-                )
-
-                // Peana con grosor 2.5D
-                val pedW = w * 0.54f
-                val pedH = h * 0.16f
-                val pedY = baseCy - pedH / 2f - h * liftFactor * 0.35f
-                val pedThickness = h * 0.055f
-                val pedTopColor = if (piece.side == Side.WHITE) Color(0xFFE7D7B1) else Color(0xFF2B273A)
-                val pedSideColor = if (piece.side == Side.WHITE) Color(0xFF9C8454) else Color(0xFF14111D)
-                val pedRimColor = if (selected) {
-                    MedievalColors.Gold
-                } else if (piece.side == Side.WHITE) {
-                    Color(0xFFC5A35A)
-                } else {
-                    Color(0xFF7B7394)
-                }
-
-                drawOval(
-                    color = pedSideColor,
-                    topLeft = Offset(baseCx - pedW / 2f, pedY + pedThickness),
-                    size = androidx.compose.ui.geometry.Size(pedW, pedH)
-                )
-                drawOval(
-                    color = pedTopColor,
-                    topLeft = Offset(baseCx - pedW / 2f, pedY),
-                    size = androidx.compose.ui.geometry.Size(pedW, pedH)
-                )
-                drawOval(
-                    color = pedRimColor,
-                    topLeft = Offset(baseCx - pedW / 2f, pedY),
-                    size = androidx.compose.ui.geometry.Size(pedW, pedH),
-                    style = Stroke(width = 1.4.dp.toPx())
+            val unitMotion = motion?.let {
+                UnitMotionState(
+                    fromFile = it.from.file,
+                    toFile = it.to.file,
+                    fromRank = it.from.rank,
+                    toRank = it.to.rank,
+                    direction = direction,
+                    progress = frame / 6f,
+                    isKnight = piece.kind == PieceKind.KNIGHT,
+                    isRook = piece.kind == PieceKind.ROOK,
+                    isPromotion = it.promotion != null
                 )
             }
-
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                if (motion != null) {
-                    val distance = if (piece.kind == PieceKind.ROOK) 1f - t * t else 1f - t
-                    translationX = direction * (motion.from.file - motion.to.file) * size.width * distance
-                    translationY = direction * (motion.to.rank - motion.from.rank) * size.height * distance -
-                        size.height * (0.06f + liftFactor)
-                    if (motion.promotion != null) {
-                        scaleX = 1f + .10f * hop
-                        scaleY = scaleX
-                    }
-                } else {
-                    translationX = 0f
-                    translationY = -size.height * (0.06f + liftFactor)
-                    scaleX = if (selected && !reducedMotion) 1.04f else 1f
-                    scaleY = scaleX
-                }
-            }) {
-                UnitImage(spec, piece.id.value, null, Modifier.fillMaxSize().padding(3.dp), frame)
-                Box(Modifier.align(Alignment.BottomEnd).padding(2.dp).size(9.dp)
-                    .clip(token)
-                    .background(if (piece.side == Side.WHITE) Color(0xFFFFF5DC) else Color(0xFF141123))
-                    .border(1.dp, if (piece.side == Side.WHITE) Color.Black else Color.White, token))
-            }
+            UnitRenderer(
+                spec = spec,
+                soldierId = piece.id.value,
+                side = piece.side,
+                selected = selected,
+                frame = frame,
+                motion = unitMotion,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1144,6 +1096,14 @@ private fun MatchSquare(
                     radius = marker * 0.3f,
                     center = markerCenter
                 )
+                if (flash > 0f) {
+                    drawCircle(
+                        color = Color(0xFFFFE19C).copy(alpha = 0.85f * flash),
+                        radius = marker * (1.8f + (1f - flash) * 1.6f),
+                        center = markerCenter,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
             }
 
             if (selected) {
@@ -1175,6 +1135,14 @@ private fun MatchSquare(
                     color = checkColor,
                     style = Stroke(width = 3.dp.toPx())
                 )
+                if (flash > 0f) {
+                    drawCircle(
+                        color = checkColor.copy(alpha = 0.60f * flash),
+                        radius = shortest * (0.52f + (1f - flash) * 0.26f),
+                        center = center,
+                        style = Stroke(width = 3.dp.toPx())
+                    )
+                }
                 val triangle = Path().apply {
                     moveTo(width * 0.08f, height * 0.08f)
                     lineTo(width * 0.34f, height * 0.08f)

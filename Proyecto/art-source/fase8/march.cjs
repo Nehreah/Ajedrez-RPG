@@ -1,4 +1,7 @@
-const fs=require('fs'),z=require('zlib')
+// Original march poses (32x32). Run with node art-source/fase8/march.cjs from Proyecto.
+// Escribe la referencia 32x32 en art-source/referencia/atlas_32; el lote 2.5D la
+// convierte en el atlas publicado de 64x64 por celda.
+const fs=require('fs'),path=require('path'),z=require('zlib')
 function u(i){let b=Buffer.alloc(4);b.writeUInt32BE(i>>>0);return b}
 function chunk(t,x){let b=Buffer.concat([Buffer.from(t),x]),c=-1;for(let n of b){c^=n;for(let i=8;i--;)c=(c>>>1)^((c&1)?0xedb88320:0)}return Buffer.concat([u(x.length),b,u(~c)])}
 
@@ -109,4 +112,4 @@ for(let j=0;j<32;j++)for(let i=0;i<32;i++){
 uniform++
 }
 const raw=Buffer.concat(Array.from({length:H},(_,i)=>Buffer.concat([Buffer.alloc(1),sheet.subarray(i*W*4,(i+1)*W*4)])))
-fs.writeFileSync('shared/src/commonMain/composeResources/drawable/march_units.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([u(W),u(H),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]))
+fs.writeFileSync(path.join(__dirname,'../referencia/atlas_32/march_units.png'),Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([u(W),u(H),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]))

@@ -1,0 +1,14 @@
+{
+  "order": "onice",
+  "displayName": "Vigilia de Ónice",
+  "material": "Acero negro, plumas recortadas y creciente plateada",
+  "highlight": "#EFE9FF",
+  "shadow": "#2A2140",
+  "rim": "#C8B8E6",
+  "glow": "#C8B8E6",
+  "emblem": "#DAD5EA",
+  "lightPedestalTop": "#E7D7B1",
+  "lightPedestalSide": "#9C8454",
+  "darkPedestalTop": "#34304A",
+  "darkPedestalSide": "#17131E"
+}

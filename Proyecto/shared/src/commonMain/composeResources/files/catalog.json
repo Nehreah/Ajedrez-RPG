@@ -1,0 +1,758 @@
+{
+  "schemaVersion": 2,
+  "artStyle": "pixel-art-2.5d-sin-blender",
+  "unitSize": {
+    "width": 64,
+    "height": 64
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "lighting": {
+    "direction": "superior-izquierda",
+    "highlight": "#FFE8BE",
+    "shadowRebound": "#3A355E",
+    "rimPixels": 1
+  },
+  "shadow": {
+    "offsetX": 0.02,
+    "offsetY": 0.02,
+    "width": 0.56,
+    "height": 0.16,
+    "alpha": 0.36
+  },
+  "pedestal": {
+    "width": 0.54,
+    "height": 0.15,
+    "baseY": 0.88,
+    "thickness": 0.045,
+    "rimPixels": 1
+  },
+  "orders": {
+    "onice": {
+      "order": "onice",
+      "displayName": "Vigilia de Ónice",
+      "material": "Acero negro, plumas recortadas y creciente plateada",
+      "highlight": "#EFE9FF",
+      "shadow": "#2A2140",
+      "rim": "#C8B8E6",
+      "glow": "#C8B8E6",
+      "emblem": "#DAD5EA",
+      "lightPedestalTop": "#E7D7B1",
+      "lightPedestalSide": "#9C8454",
+      "darkPedestalTop": "#34304A",
+      "darkPedestalSide": "#17131E"
+    },
+    "alba": {
+      "order": "alba",
+      "displayName": "Caballeros del Alba",
+      "material": "Marfil, oro y paño azul",
+      "highlight": "#FFF3D0",
+      "shadow": "#3A2B18",
+      "rim": "#F0C97A",
+      "glow": "#F0C97A",
+      "emblem": "#ECC46B",
+      "lightPedestalTop": "#F0E2BE",
+      "lightPedestalSide": "#B08E4D",
+      "darkPedestalTop": "#4B3E27",
+      "darkPedestalSide": "#261E12"
+    },
+    "raiz": {
+      "order": "raiz",
+      "displayName": "Guardia de la Raíz",
+      "material": "Cuero, cobre y hojas escalonadas",
+      "highlight": "#FFE4B4",
+      "shadow": "#2C1D12",
+      "rim": "#D9956C",
+      "glow": "#A9D48B",
+      "emblem": "#8DB37B",
+      "lightPedestalTop": "#E0C9A8",
+      "lightPedestalSide": "#9C7048",
+      "darkPedestalTop": "#4B3525",
+      "darkPedestalSide": "#241911"
+    },
+    "astro": {
+      "order": "astro",
+      "displayName": "Jinetes del Astrolabio",
+      "material": "Bronce, índigo y estrella de ocho puntas",
+      "highlight": "#E6F2FF",
+      "shadow": "#15233A",
+      "rim": "#D5A967",
+      "glow": "#8AB8E6",
+      "emblem": "#B1BBFF",
+      "lightPedestalTop": "#D6DDE8",
+      "lightPedestalSide": "#7A879C",
+      "darkPedestalTop": "#2E3E55",
+      "darkPedestalSide": "#162031"
+    }
+  },
+  "atlases": {
+    "line_units": {
+      "file": "drawable/line_units.png",
+      "width": 512,
+      "height": 512,
+      "columns": 8,
+      "rows": 8,
+      "tile": 64
+    },
+    "march_units": {
+      "file": "drawable/march_units.png",
+      "width": 896,
+      "height": 2560,
+      "columns": 14,
+      "rows": 40,
+      "tile": 64
+    },
+    "line_faces": {
+      "file": "drawable/line_faces.png",
+      "width": 1774,
+      "height": 887,
+      "columns": 4,
+      "rows": 2,
+      "inset": 6
+    },
+    "officer_faces": {
+      "file": "drawable/officer_faces.png",
+      "width": 1774,
+      "height": 887,
+      "columns": 4,
+      "rows": 2,
+      "inset": 6
+    },
+    "realm_views": {
+      "file": "drawable/realm_views.png",
+      "width": 1536,
+      "height": 1024,
+      "columns": 1,
+      "rows": 4,
+      "inset": 3
+    }
+  },
+  "sprites": [
+    {
+      "id": "onice_raso_campana",
+      "order": "onice",
+      "soldierClass": "raso",
+      "armor": "campana",
+      "file": "drawable/onice_raso_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_raso_gala",
+      "order": "onice",
+      "soldierClass": "raso",
+      "armor": "gala",
+      "file": "drawable/onice_raso_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_jinete_campana",
+      "order": "onice",
+      "soldierClass": "jinete",
+      "armor": "campana",
+      "file": "drawable/onice_jinete_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_jinete_gala",
+      "order": "onice",
+      "soldierClass": "jinete",
+      "armor": "gala",
+      "file": "drawable/onice_jinete_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_pesado_campana",
+      "order": "onice",
+      "soldierClass": "pesado",
+      "armor": "campana",
+      "file": "drawable/onice_pesado_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_pesado_gala",
+      "order": "onice",
+      "soldierClass": "pesado",
+      "armor": "gala",
+      "file": "drawable/onice_pesado_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_lancero_campana",
+      "order": "onice",
+      "soldierClass": "lancero",
+      "armor": "campana",
+      "file": "drawable/onice_lancero_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_lancero_gala",
+      "order": "onice",
+      "soldierClass": "lancero",
+      "armor": "gala",
+      "file": "drawable/onice_lancero_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_reina_campana",
+      "order": "onice",
+      "soldierClass": "reina",
+      "armor": "campana",
+      "file": "drawable/onice_reina_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_reina_gala",
+      "order": "onice",
+      "soldierClass": "reina",
+      "armor": "gala",
+      "file": "drawable/onice_reina_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_rey_campana",
+      "order": "onice",
+      "soldierClass": "rey",
+      "armor": "campana",
+      "file": "drawable/onice_rey_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "onice_rey_gala",
+      "order": "onice",
+      "soldierClass": "rey",
+      "armor": "gala",
+      "file": "drawable/onice_rey_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_raso_campana",
+      "order": "alba",
+      "soldierClass": "raso",
+      "armor": "campana",
+      "file": "drawable/alba_raso_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_raso_gala",
+      "order": "alba",
+      "soldierClass": "raso",
+      "armor": "gala",
+      "file": "drawable/alba_raso_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_jinete_campana",
+      "order": "alba",
+      "soldierClass": "jinete",
+      "armor": "campana",
+      "file": "drawable/alba_jinete_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_jinete_gala",
+      "order": "alba",
+      "soldierClass": "jinete",
+      "armor": "gala",
+      "file": "drawable/alba_jinete_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_pesado_campana",
+      "order": "alba",
+      "soldierClass": "pesado",
+      "armor": "campana",
+      "file": "drawable/alba_pesado_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_pesado_gala",
+      "order": "alba",
+      "soldierClass": "pesado",
+      "armor": "gala",
+      "file": "drawable/alba_pesado_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_lancero_campana",
+      "order": "alba",
+      "soldierClass": "lancero",
+      "armor": "campana",
+      "file": "drawable/alba_lancero_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_lancero_gala",
+      "order": "alba",
+      "soldierClass": "lancero",
+      "armor": "gala",
+      "file": "drawable/alba_lancero_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_reina_campana",
+      "order": "alba",
+      "soldierClass": "reina",
+      "armor": "campana",
+      "file": "drawable/alba_reina_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_reina_gala",
+      "order": "alba",
+      "soldierClass": "reina",
+      "armor": "gala",
+      "file": "drawable/alba_reina_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_rey_campana",
+      "order": "alba",
+      "soldierClass": "rey",
+      "armor": "campana",
+      "file": "drawable/alba_rey_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "alba_rey_gala",
+      "order": "alba",
+      "soldierClass": "rey",
+      "armor": "gala",
+      "file": "drawable/alba_rey_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_raso_campana",
+      "order": "raiz",
+      "soldierClass": "raso",
+      "armor": "campana",
+      "file": "drawable/raiz_raso_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_raso_gala",
+      "order": "raiz",
+      "soldierClass": "raso",
+      "armor": "gala",
+      "file": "drawable/raiz_raso_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_jinete_campana",
+      "order": "raiz",
+      "soldierClass": "jinete",
+      "armor": "campana",
+      "file": "drawable/raiz_jinete_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_jinete_gala",
+      "order": "raiz",
+      "soldierClass": "jinete",
+      "armor": "gala",
+      "file": "drawable/raiz_jinete_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_pesado_campana",
+      "order": "raiz",
+      "soldierClass": "pesado",
+      "armor": "campana",
+      "file": "drawable/raiz_pesado_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_pesado_gala",
+      "order": "raiz",
+      "soldierClass": "pesado",
+      "armor": "gala",
+      "file": "drawable/raiz_pesado_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_lancero_campana",
+      "order": "raiz",
+      "soldierClass": "lancero",
+      "armor": "campana",
+      "file": "drawable/raiz_lancero_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_lancero_gala",
+      "order": "raiz",
+      "soldierClass": "lancero",
+      "armor": "gala",
+      "file": "drawable/raiz_lancero_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_reina_campana",
+      "order": "raiz",
+      "soldierClass": "reina",
+      "armor": "campana",
+      "file": "drawable/raiz_reina_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_reina_gala",
+      "order": "raiz",
+      "soldierClass": "reina",
+      "armor": "gala",
+      "file": "drawable/raiz_reina_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_rey_campana",
+      "order": "raiz",
+      "soldierClass": "rey",
+      "armor": "campana",
+      "file": "drawable/raiz_rey_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "raiz_rey_gala",
+      "order": "raiz",
+      "soldierClass": "rey",
+      "armor": "gala",
+      "file": "drawable/raiz_rey_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_raso_campana",
+      "order": "astro",
+      "soldierClass": "raso",
+      "armor": "campana",
+      "file": "drawable/astro_raso_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_raso_gala",
+      "order": "astro",
+      "soldierClass": "raso",
+      "armor": "gala",
+      "file": "drawable/astro_raso_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_jinete_campana",
+      "order": "astro",
+      "soldierClass": "jinete",
+      "armor": "campana",
+      "file": "drawable/astro_jinete_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_jinete_gala",
+      "order": "astro",
+      "soldierClass": "jinete",
+      "armor": "gala",
+      "file": "drawable/astro_jinete_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_pesado_campana",
+      "order": "astro",
+      "soldierClass": "pesado",
+      "armor": "campana",
+      "file": "drawable/astro_pesado_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_pesado_gala",
+      "order": "astro",
+      "soldierClass": "pesado",
+      "armor": "gala",
+      "file": "drawable/astro_pesado_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_lancero_campana",
+      "order": "astro",
+      "soldierClass": "lancero",
+      "armor": "campana",
+      "file": "drawable/astro_lancero_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_lancero_gala",
+      "order": "astro",
+      "soldierClass": "lancero",
+      "armor": "gala",
+      "file": "drawable/astro_lancero_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_reina_campana",
+      "order": "astro",
+      "soldierClass": "reina",
+      "armor": "campana",
+      "file": "drawable/astro_reina_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_reina_gala",
+      "order": "astro",
+      "soldierClass": "reina",
+      "armor": "gala",
+      "file": "drawable/astro_reina_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_rey_campana",
+      "order": "astro",
+      "soldierClass": "rey",
+      "armor": "campana",
+      "file": "drawable/astro_rey_campana.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    },
+    {
+      "id": "astro_rey_gala",
+      "order": "astro",
+      "soldierClass": "rey",
+      "armor": "gala",
+      "file": "drawable/astro_rey_gala.png",
+      "width": 64,
+      "height": 64,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.9
+      }
+    }
+  ]
+}

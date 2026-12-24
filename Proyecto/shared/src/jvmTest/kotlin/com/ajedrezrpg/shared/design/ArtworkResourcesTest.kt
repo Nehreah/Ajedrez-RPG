@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class ArtworkResourcesTest {
 
     @Test
-    fun los48SpritesSeCarganDesdeComposeResourcesComoPng32x32ConTransparencia() = runBlocking {
+    fun los48SpritesSeCarganDesdeComposeResourcesComoPng64x64ConTransparencia() = runBlocking {
         val specs = SpriteCatalog.allSpecs()
         assertEquals(48, specs.size)
 
@@ -23,11 +23,11 @@ class ArtworkResourcesTest {
 
             val image = ImageIO.read(ByteArrayInputStream(bytes))
             assertNotNull(image, "No se pudo decodificar el PNG ${spec.resourceId}")
-            assertEquals(32, image.width, "Ancho incorrecto en ${spec.resourceId}")
-            assertEquals(32, image.height, "Alto incorrecto en ${spec.resourceId}")
+            assertEquals(64, image.width, "Ancho incorrecto en ${spec.resourceId}")
+            assertEquals(64, image.height, "Alto incorrecto en ${spec.resourceId}")
             assertTrue(image.colorModel.hasAlpha(), "El PNG ${spec.resourceId} perdió el canal alfa")
 
-            for ((x, y) in listOf(0 to 0, 31 to 0, 0 to 31, 31 to 31)) {
+            for ((x, y) in listOf(0 to 0, 63 to 0, 0 to 63, 63 to 63)) {
                 val alpha = image.getRGB(x, y) ushr 24
                 assertEquals(0, alpha, "La esquina ($x,$y) de ${spec.resourceId} debería ser transparente")
             }
@@ -47,23 +47,48 @@ class ArtworkResourcesTest {
     }
 
     @Test
-    fun recursosDeProduccionSonCopiaExactaDeLosOriginalesDeReferencia() {
+    fun recursosDeProduccionSonCopiaExactaDeLosMaestrosPixelArt() {
+        val masterDir = findDirectory("art-source/pixel-masters")
         val referenceDir = findDirectory("art-source/referencia/arte")
         val drawableDir = findDirectory("shared/src/commonMain/composeResources/drawable")
         val expectedNames = SpriteCatalog.allSpecs().map { "${it.resourceId}.png" }.toSet()
+        val atlasNames = setOf("line_units.png", "march_units.png")
 
         val referenceFiles = referenceDir.listFiles { file -> file.extension == "png" }.orEmpty()
-        val drawableFiles = drawableDir.listFiles { file -> file.extension == "png" }.orEmpty()
         assertEquals(expectedNames, referenceFiles.map { it.name }.toSet())
-        assertEquals(expectedNames + setOf("march_units.png", "line_units.png", "line_faces.png", "officer_faces.png", "realm_views.png"), drawableFiles.map { it.name }.toSet())
+        referenceFiles.forEach { file ->
+            val image = ImageIO.read(file)
+            assertEquals(32, image.width, "El maestro original ${file.name} debe seguir en 32x32")
+            assertEquals(32, image.height, "El maestro original ${file.name} debe seguir en 32x32")
+        }
 
-        for (name in expectedNames) {
-            val referenceBytes = File(referenceDir, name).readBytes()
+        val masterFiles = masterDir.listFiles { file -> file.extension == "png" }.orEmpty()
+        assertEquals(expectedNames + atlasNames, masterFiles.map { it.name }.toSet())
+        val drawableFiles = drawableDir.listFiles { file -> file.extension == "png" }.orEmpty()
+        assertEquals(
+            expectedNames + atlasNames + setOf("line_faces.png", "officer_faces.png", "realm_views.png"),
+            drawableFiles.map { it.name }.toSet()
+        )
+
+        for (name in expectedNames + atlasNames) {
+            val masterBytes = File(masterDir, name).readBytes()
             val productionBytes = File(drawableDir, name).readBytes()
             assertTrue(
-                referenceBytes.contentEquals(productionBytes),
-                "$name difiere del original de referencia"
+                masterBytes.contentEquals(productionBytes),
+                "$name difiere del maestro pixel art"
             )
+        }
+    }
+
+    @Test
+    fun catalogoPixelArtSePublicaEnComposeResources() = runBlocking {
+        val raw = Res.readBytes("files/catalog.json").decodeToString()
+        assertTrue("\"schemaVersion\": 2" in raw)
+        assertTrue("pixel-art-2.5d-sin-blender" in raw)
+        assertTrue("\"unitSize\": {\n    \"width\": 64," in raw)
+        assertEquals(48, Regex("\"id\": \"[a-z]+_[a-z]+_(campana|gala)\"").findAll(raw).count())
+        for (spec in SpriteCatalog.allSpecs()) {
+            assertTrue("\"id\": \"${spec.resourceId}\"" in raw, "Falta ${spec.resourceId} en el catálogo")
         }
     }
 
@@ -71,11 +96,11 @@ class ArtworkResourcesTest {
     fun atlasAndFounders() {
         val folder = findDirectory("shared/src/commonMain/composeResources/drawable")
         val atlas = ImageIO.read(File(folder, "line_units.png"))
-        assertEquals(256, atlas.width)
-        assertEquals(256, atlas.height)
+        assertEquals(512, atlas.width)
+        assertEquals(512, atlas.height)
         val identities = mutableSetOf<List<Int>>()
         for (i in 0 until 64) {
-            val pixels = atlas.getRGB(i%8*32, i/8*32, 32, 32, null, 0, 32)
+            val pixels = atlas.getRGB(i%8*64, i/8*64, 64, 64, null, 0, 64)
             assertTrue(pixels.any { it ushr 24 > 0 })
             assertEquals(0, pixels.first() ushr 24)
             identities.add(pixels.toList())

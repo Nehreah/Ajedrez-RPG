@@ -16,6 +16,10 @@ Lista técnica de cierre para la versión `1.0` según [`Plan_Ajedrez_RPG_simple
   - `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4` y `MIGRATION_4_5` registradas en `AjedrezDatabase.create(...)`.
   - `tools/dungeon_storage_smoke.py` verifica SQL `4 → 5`.
 
+## Optimización de recursos 2.5D
+
+La evaluación PNG frente a WebP sin pérdida del lote 2.5D y la decisión de mantener PNG están documentadas en [`FASE_2_5D.md`](FASE_2_5D.md#evaluación-png-vs-webp-sin-pérdida-fase-9).
+
 ## Checklist pendiente en dispositivo físico / publicación
 
 1. **Pruebas de persistencia real**:

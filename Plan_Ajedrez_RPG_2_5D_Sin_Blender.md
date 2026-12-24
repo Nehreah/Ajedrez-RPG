@@ -2,6 +2,8 @@
 
 > **Documento adaptado de [`Plan_Ajedrez_RPG_2_5D.html`](./Plan_Ajedrez_RPG_2_5D.html).**  
 > **Decisión:** se mantiene el enfoque **100 % 2D en ejecución con Compose Multiplatform** y **sin Blender ni motor 3D**. La sensación de volumen 2.5D se logra mediante **pixel art moderno de alta definición** (sombras proyectadas, peanas con relieve, iluminación cenital consistente, perspectiva elevada 3/4 y capas ambientales), conservando intactas todas las reglas de ajedrez, identidades de los 16 soldados, campaña, mazmorras y funcionamiento sin conexión.
+>
+> **Estado de ejecución:** fases 1–10 implementadas y verificadas en PC en la versión `0.8.1-2.5d-preview`; evidencia, pipeline y pendientes en dispositivo en [`Proyecto/docs/FASE_2_5D.md`](./Proyecto/docs/FASE_2_5D.md).
 
 ---
 

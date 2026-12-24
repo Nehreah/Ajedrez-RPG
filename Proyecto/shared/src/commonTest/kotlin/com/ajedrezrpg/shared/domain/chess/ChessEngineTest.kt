@@ -220,6 +220,13 @@ class ChessEngineTest {
     }
 
     @Test
+    fun reyCapturaLaTorreAtacanteOEscapaPorLasEsquinasLibres() {
+        val kingPos = ChessRules.fromFen("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1")
+        val kingTargets = ChessRules.legalMovesFrom(kingPos, Square.fromAlgebraic("e1")).map { it.to.algebraic }.toSet()
+        assertEquals(setOf("e2", "d1", "f1"), kingTargets)
+    }
+
+    @Test
     fun todasLasPiezasRespetanSusReglasDeMovimientoYCaptura() {
         // 1. Peón: avance 1, avance 2 desde fila inicial, captura diagonal y bloqueo frontal.
         val pawnPos = ChessRules.fromFen("4k3/8/8/8/8/3p4/4P3/4K3 w - - 0 1")
@@ -248,9 +255,9 @@ class ChessEngineTest {
         assertTrue("c4" !in queenTargets && "d4" !in queenTargets)
         assertTrue("a8" in queenTargets && "h7" in queenTargets && "h1" in queenTargets)
 
-        // 6. Rey: casillas adyacentes seguras y exclusión de casilla atacada.
+        // 6. Rey: adyacentes libres y captura de la torre atacante.
         val kingPos = ChessRules.fromFen("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1")
         val kingTargets = ChessRules.legalMovesFrom(kingPos, Square.fromAlgebraic("e1")).map { it.to.algebraic }.toSet()
-        assertEquals(setOf("e2"), kingTargets)
+        assertEquals(setOf("e2", "d1", "f1"), kingTargets)
     }
 }

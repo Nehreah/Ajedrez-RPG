@@ -1,7 +1,7 @@
 // Node smoke test for the offline gallery, with a minimal DOM and a deterministic clock.
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm')
 process.chdir(require('node:path').resolve(__dirname,'../..'))
-const html=fs.readFileSync('GALERIA.html','utf8')
+const html=fs.readFileSync('docs/GALERIA.html','utf8')
 class Item{
  children=[];style={};selectedIndex=0;value=32
  append(...x){this.children.push(...x)}
@@ -33,7 +33,7 @@ setImmediate(()=>{
     for(let f=1;f<=5;f++){
      clock()
      const col=[6,7,8,9,10,11,12,13,2,1,3,4,5,3,1,2][i]
-     assert.deepEqual(q('hero').source.rect,[col*32,((order*2+g)*5+f-1)*32,32,32,0,0,32,32])
+     assert.deepEqual(q('hero').source.rect,[col*64,((order*2+g)*5+f-1)*64,64,64,0,0,32,32])
     }
     clock();assert.equal(clock,null)
     assert.equal(q('hero').source,q('poses').children[0].children[0])

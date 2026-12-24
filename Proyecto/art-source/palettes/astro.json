@@ -1,0 +1,14 @@
+{
+  "order": "astro",
+  "displayName": "Jinetes del Astrolabio",
+  "material": "Bronce, índigo y estrella de ocho puntas",
+  "highlight": "#E6F2FF",
+  "shadow": "#15233A",
+  "rim": "#D5A967",
+  "glow": "#8AB8E6",
+  "emblem": "#B1BBFF",
+  "lightPedestalTop": "#D6DDE8",
+  "lightPedestalSide": "#7A879C",
+  "darkPedestalTop": "#2E3E55",
+  "darkPedestalSide": "#162031"
+}

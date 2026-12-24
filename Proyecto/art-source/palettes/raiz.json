@@ -1,0 +1,14 @@
+{
+  "order": "raiz",
+  "displayName": "Guardia de la Raíz",
+  "material": "Cuero, cobre y hojas escalonadas",
+  "highlight": "#FFE4B4",
+  "shadow": "#2C1D12",
+  "rim": "#D9956C",
+  "glow": "#A9D48B",
+  "emblem": "#8DB37B",
+  "lightPedestalTop": "#E0C9A8",
+  "lightPedestalSide": "#9C7048",
+  "darkPedestalTop": "#4B3525",
+  "darkPedestalSide": "#241911"
+}

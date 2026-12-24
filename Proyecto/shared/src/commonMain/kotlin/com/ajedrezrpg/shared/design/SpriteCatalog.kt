@@ -113,9 +113,26 @@ object SpriteCatalog {
         "astro_rey_gala" to Res.drawable.astro_rey_gala
     )
 
-    fun resolve(spec: SoldierSpriteSpec): DrawableResource =
-        sprites[spec.resourceId]
+    fun resolve(spec: SoldierSpriteSpec): DrawableResource {
+        val key = fallbackKey(spec, sprites.keys)
             ?: error("Falta el recurso de sprite para ${spec.resourceId}")
+        return sprites.getValue(key)
+    }
+
+    /**
+     * Respaldo automático si falta una variante (p. ej. gala o una orden futura):
+     * primero el uniforme de campaña de la misma orden/clase y después cualquier
+     * sprite base de la misma clase disponible en el catálogo.
+     */
+    internal fun fallbackKey(spec: SoldierSpriteSpec, available: Set<String>): String? {
+        if (spec.resourceId in available) return spec.resourceId
+        val campaign = spec.copy(armorStyle = ArmorStyle.CAMPANA).resourceId
+        if (campaign in available) return campaign
+        return SoldierOrder.entries.firstNotNullOfOrNull { order ->
+            val candidate = spec.copy(order = order, armorStyle = ArmorStyle.CAMPANA).resourceId
+            candidate.takeIf { it in available }
+        }
+    }
 
     fun allSpecs(): List<SoldierSpriteSpec> =
         SoldierOrder.entries.flatMap { order ->

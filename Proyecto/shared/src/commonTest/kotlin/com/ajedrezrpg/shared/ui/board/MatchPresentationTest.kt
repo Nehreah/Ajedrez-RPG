@@ -1,10 +1,12 @@
 package com.ajedrezrpg.shared.ui.board
 
+import com.ajedrezrpg.shared.design.SpriteCatalog
 import com.ajedrezrpg.shared.domain.army.ArmorStyle
 import com.ajedrezrpg.shared.domain.army.ArmyFactory
 import com.ajedrezrpg.shared.domain.army.SoldierAppearance
 import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
+import com.ajedrezrpg.shared.domain.army.SoldierSpriteSpec
 import com.ajedrezrpg.shared.domain.chess.ChessPiece
 import com.ajedrezrpg.shared.domain.chess.ChessRules
 import com.ajedrezrpg.shared.domain.chess.DrawReason
@@ -116,6 +118,15 @@ class MatchPresentationTest {
         val moved = MatchEngine.applyMove(match, Move(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4")))
         val lastMoveText = lastMoveDescription(moved, kingdom)
         assertEquals("Última jugada: Mara de e2 a e4", lastMoveText)
+    }
+
+    @Test
+    fun catalogoResuelveVariantesAusentesConRespaldoPorClase() {
+        val gala = SoldierSpriteSpec(SoldierOrder.ONICE, SoldierClass.PAWN, ArmorStyle.GALA)
+        assertEquals("onice_raso_gala", SpriteCatalog.fallbackKey(gala, setOf("onice_raso_gala")))
+        assertEquals("onice_raso_campana", SpriteCatalog.fallbackKey(gala, setOf("onice_raso_campana")))
+        assertEquals("alba_raso_campana", SpriteCatalog.fallbackKey(gala, setOf("alba_raso_campana")))
+        assertEquals(null, SpriteCatalog.fallbackKey(gala, emptySet()))
     }
 
     @Test

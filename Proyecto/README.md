@@ -6,16 +6,18 @@ Proyecto Android primero con Kotlin Multiplatform y Compose Multiplatform. El pl
 - **Página web (`docs/index.html`):** [`../docs/index.html`](../docs/index.html)
 - **Licencia:** GNU General Public License v3.0 (GPL-3.0) — ver [`../LICENSE`](../LICENSE).
 
-## Estado actual (Fases 0–9 verificadas en PC · Fase 10 desactivada)
+## Estado actual (Fases 0–9 + lote 2.5D verificados en PC · Fase 10 desactivada)
 
-- **`:shared:jvmTest`**: **102/102 pruebas correctas** (sin avisos de Kotlin en `compileKotlinJvm` ni `compileAndroidMain`).
-- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.0-arte-preview`, `versionCode 7`) y esquema Room `5.json` exportado.
-- **Pruebas Python offline**: `tools/dungeon_storage_smoke.py`, `tools/art_check.py` y `tools/duel_wire_smoke.py` correctas (`gallery_smoke.cjs` requiere `node`).
+- **`:shared:jvmTest`**: **108/108 pruebas correctas**.
+- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.1-2.5d-preview`, `versionCode 8`, 21 465 727 bytes) y esquema Room `5.json` exportado.
+- **`:androidApp:lintDebug`**: 0 errores, 21 avisos (versiones disponibles e iconos de lanzador).
+- **Pruebas Python/Node offline**: `tools/dungeon_storage_smoke.py`, `tools/art_check.py`, `tools/duel_wire_smoke.py`, `tools/gallery_smoke.cjs`, `art-source/export-tools/audit_assets.py` y `art-source/export-tools/build_pixel_art.py` correctas.
+- **Lote 2.5D sin Blender**: 48 sprites de 64 × 64, atlas `line_units.png` (512 × 512) y `march_units.png` (896 × 2560), paletas por orden, catálogo `files/catalog.json`, `UnitRenderer` con sombra/peana/elevación, animaciones con movimiento reducido y respaldo en `SpriteCatalog`. Detalle en [`docs/FASE_2_5D.md`](docs/FASE_2_5D.md).
 - **Fase 8 completada en código**: adaptador de audio local (`SoundController` / `AndroidSoundController` con volúmenes separados de efectos y música y pausa en segundo plano) y distribución adaptable en pantalla ancha (`>= 720 dp`) en `MatchBoardScreen` y `CampaignBoardScreen`.
 - **Fase 9 (código listo)**: `BackupCodec` versionado integrado con el selector de archivos de Android (SAF) en Ajustes (`Exportar copia` / `Importar copia`), con validación estricta antes de sobrescribir y recuperación ante errores. Checklist en [`docs/FASE_9.md`](docs/FASE_9.md).
 - **Fase 10 (desactivada)**: fuera del alcance de 1.0 (`FeatureFlags.PHASE_10_ENABLED = false`) hasta reactivación manual por el usuario.
 
-Documentación por fase: [`FASE_0.md`](docs/FASE_0.md), [`FASE_1.md`](docs/FASE_1.md), [`FASE_2.md`](docs/FASE_2.md), [`FASE_3.md`](docs/FASE_3.md), [`FASE_4.md`](docs/FASE_4.md), [`FASE_5.md`](docs/FASE_5.md), [`FASE_6.md`](docs/FASE_6.md), [`FASE_7.md`](docs/FASE_7.md), [`FASE_8.md`](docs/FASE_8.md) y [`FASE_9.md`](docs/FASE_9.md).
+Documentación por fase: [`FASE_0.md`](docs/FASE_0.md), [`FASE_1.md`](docs/FASE_1.md), [`FASE_2.md`](docs/FASE_2.md), [`FASE_3.md`](docs/FASE_3.md), [`FASE_4.md`](docs/FASE_4.md), [`FASE_5.md`](docs/FASE_5.md), [`FASE_6.md`](docs/FASE_6.md), [`FASE_7.md`](docs/FASE_7.md), [`FASE_8.md`](docs/FASE_8.md), [`FASE_9.md`](docs/FASE_9.md) y [`FASE_2_5D.md`](docs/FASE_2_5D.md).
 
 Pendiente en hardware real y publicación manual: migración Room `4→5` sobre guardado real, prueba SAF de copias, duelo cercano entre dos Android (Bluetooth y LAN), revisión de accesibilidad (`360/412/800 dp`, fuente `200 %`, TalkBack, contraste, movimiento reducido), mediciones de rendimiento y firma de AAB fuera del repositorio.
 
@@ -75,9 +77,11 @@ En Windows usar `gradlew.bat`. El workflow `.github/workflows/ci.yml` repite est
 
 ## Recursos de arte
 
-- Referencia original sin modificar: `art-source/referencia/arte/*.png` (48 PNG de 32 × 32).
-- Recursos de la aplicación: `shared/src/commonMain/composeResources/drawable/<orden>_<clase>_<armadura>.png`.
+- Referencia original sin modificar: `art-source/referencia/arte/*.png` (48 PNG de 32 × 32) y `art-source/referencia/atlas_32/` (`line_units.png` 256 × 256 y `march_units.png` 448 × 1280).
+- Recursos 2.5D publicados: 48 PNG de 64 × 64 en `shared/src/commonMain/composeResources/drawable/<orden>_<clase>_<armadura>.png`, más `line_units.png` (512 × 512), `march_units.png` (896 × 2560), retratos y panoramas.
 - Convención de nombre: `onice|alba|raiz|astro` + `raso|jinete|pesado|lancero|reina|rey` + `campana|gala`.
+- Maestros editables 64 × 64: `art-source/pixel-masters/`; paletas por orden: `art-source/palettes/*.json`; catálogo publicado: `shared/src/commonMain/composeResources/files/catalog.json`.
+- Regenerar y validar el lote: `python3 art-source/export-tools/build_pixel_art.py` y `python3 art-source/export-tools/audit_assets.py`.
 - Los originales del prototipo web y los ZIP de `Originales/` quedan fuera de la aplicación y no se modifican.
 
 ## Notas de alcance

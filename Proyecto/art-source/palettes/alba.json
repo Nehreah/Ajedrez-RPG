@@ -1,0 +1,14 @@
+{
+  "order": "alba",
+  "displayName": "Caballeros del Alba",
+  "material": "Marfil, oro y paño azul",
+  "highlight": "#FFF3D0",
+  "shadow": "#3A2B18",
+  "rim": "#F0C97A",
+  "glow": "#F0C97A",
+  "emblem": "#ECC46B",
+  "lightPedestalTop": "#F0E2BE",
+  "lightPedestalSide": "#B08E4D",
+  "darkPedestalTop": "#4B3E27",
+  "darkPedestalSide": "#261E12"
+}

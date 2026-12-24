@@ -1,0 +1,80 @@
+# Plan 2.5D Pixel Art Moderno sin Blender · Fases 2–10
+
+Implementación del plan [`Plan_Ajedrez_RPG_2_5D_Sin_Blender.md`](../../Plan_Ajedrez_RPG_2_5D_Sin_Blender.md) manteniendo **100 % 2D en ejecución** con Compose Multiplatform, sin Blender ni motor 3D. No se modificaron reglas FIDE, IDs de los 16 soldados, campaña, mazmorras ni funcionamiento offline.
+
+## Resumen por fase
+
+| Fase | Implementación | Evidencia |
+|---|---|---|
+| **1 · Auditoría** | Inventario de 48 sprites, 5 atlas, IDs permanentes y correspondencias. | [`AUDITORIA_2_5D.md`](AUDITORIA_2_5D.md) |
+| **2 · Prototipo 2.5D** | Los 48 sprites base (4 órdenes × 6 clases × Campaña/Gala) se publican en **64×64 RGBA** con luz cálida superior-izquierda y sombra fría inferior-derecha. | `composeResources/drawable/*.png` y `art-source/pixel-masters/` |
+| **3 · Paletas y capas** | Paleta por orden en `art-source/palettes/*.json`: brillo, sombra, remate, gema/glow y colores de peana clara/oscura. Catálogo visual con anclaje `(0.5, 0.90)`, sombra y peana. | `palettes/`, `files/catalog.json`, `UnitPalettes` |
+| **4 · Automatización Python** | Un comando regenera los 48 sprites 64×64, `line_units.png` (512×512) y `march_units.png` (896×2560), y publica el catálogo. El validador comprueba dimensiones, alfa, esquinas transparentes, maestros y coherencia del catálogo. | `art-source/export-tools/build_pixel_art.py`, `audit_assets.py`, `catalog_audit.json` |
+| **5 · Migración por lotes** | Las 4 órdenes y las 48 variantes conservan exactamente los mismos IDs (`<orden>_<clase>_<armadura>`); los maestros originales de 32×32 permanecen intactos en `art-source/referencia/arte/`. | `SpriteCatalog.kt`, `ArtworkResourcesTest.kt` |
+| **6 · Renderizador Compose** | `UnitRenderer` resuelve sprite, sombra proyectada, peana con grosor y relieve por orden, gema de orden, insignia de bando y elevación. El tablero ordena filas con `zIndex` y prioriza fila seleccionada/en movimiento sin cambiar las 64 áreas táctiles. Respaldo automático en `SpriteCatalog.fallbackKey`. | `UnitRenderer.kt`, `MatchBoardScreen.kt`, `SpriteCatalog.kt` |
+| **7 · Animaciones y micro-detalles** | Marcha de 5 poses por celda de 64 px, salto de caballo, aceleración de torre, énfasis de promoción, pulso de selección y destello breve de captura/jaque. Todo se desactiva o salta al estado final con `LocalReducedMotion`. | `UnitRenderer.kt`, `MatchBoardScreen.kt`, `march_units.png` |
+| **8 · Escenarios e interfaz** | Se conservan los 4 panoramas de orden (`realm_views.png`), retratos, marcos dorados, tipografía serif y el degradado atmosférico de cabecera; las partículas de orden ya estaban condicionadas a `LocalReducedMotion`. El tablero mantiene el marco oro/madera oscura y los avisos accesibles. | `MedievalComponents.kt`, `Theme.kt`, `MatchBoardScreen.kt` |
+| **9 · Optimización** | Evaluación con Pillow de PNG frente a WebP sin pérdida (ver abajo). Se decide mantener PNG en este lote. | Medición reproducible con Pillow 10.2 |
+| **10 · Validación final** | Pruebas JVM, lint y compilación debug ejecutadas en PC; APK debug actualizado y publicado. | Sección de validación |
+
+## Recursos y pipeline
+
+```text
+Proyecto/art-source/
+├── palettes/                    # onice.json, alba.json, raiz.json, astro.json
+├── pixel-masters/               # 48 sprites + line_units/march_units 64×64 (fuera del APK)
+├── referencia/arte/             # 48 maestros originales 32×32 (sin modificar)
+├── referencia/atlas_32/         # referencias 32×32 de line_units y march_units
+├── fase8/line.cjs, march.cjs    # generan las referencias 32×32 en referencia/atlas_32
+└── export-tools/
+    ├── build_pixel_art.py       # regenera sprites, atlas y catálogo
+    ├── audit_assets.py          # valida recursos y catálogo
+    └── catalog_audit.json       # reporte generado
+
+Proyecto/shared/src/commonMain/composeResources/
+├── drawable/                    # 48 sprites 64×64, 2 atlas 64×64/celda y 3 atlas RGB
+└── files/catalog.json           # metadatos, paletas, anclajes, sombra y peana
+```
+
+Regeneración completa y validación:
+
+```bash
+cd Proyecto
+node art-source/fase8/line.cjs
+node art-source/fase8/march.cjs
+python3 art-source/export-tools/build_pixel_art.py
+python3 art-source/export-tools/audit_assets.py
+python3 tools/art_check.py
+node tools/gallery_smoke.cjs
+python3 tools/dungeon_storage_smoke.py
+python3 tools/duel_wire_smoke.py
+```
+
+Los scripts `fase8` escriben ahora en `art-source/referencia/atlas_32/`, de modo que no sobrescriben los recursos publicados de 64×64.
+
+## Evaluación PNG vs WebP sin pérdida (Fase 9)
+
+Medición con Pillow 10.2 (`lossless=True`, `method=6`):
+
+| Conjunto | PNG | WebP sin pérdida |
+|---|---:|---:|
+| 48 sprites 64×64 | 53 786 B | 24 412 B |
+| `line_units.png` + `march_units.png` | 319 959 B | 47 886 B |
+| **Total generado 2.5D** | **373 745 B** | **72 298 B** |
+| Todos los recursos gráficos (incluidos retratos y panoramas) | 7 687 398 B | 6 131 566 B |
+
+Se mantiene **PNG** en este lote: el ahorro principal (≈1,55 MiB) proviene de retratos y panoramas preexistentes, mientras que los sprites/atlas nuevos solo ahorran ≈0,29 MiB y se benefician de compatibilidad directa con `ImageIO` en las pruebas JVM y con el pipeline 2D actual. Reevaluar si se ajusta el presupuesto del APK o se migran también los atlas estáticos.
+
+## Validación ejecutada (PC)
+
+- `python3 art-source/export-tools/build_pixel_art.py`: **OK**, 48 sprites 64×64, 2 atlas 2.5D y catálogo.
+- `python3 art-source/export-tools/audit_assets.py`: **OK**, 48 sprites + 5 atlas (7,33 MiB) y catálogo coherente.
+- `python3 tools/art_check.py`: **OK**, 48 recursos originales 32×32, 64 celdas únicas 64×64, 16 retratos, 4 panoramas y 112 secuencias de marcha (560 fotogramas 64×64).
+- `node tools/gallery_smoke.cjs`: **OK**, 128 selecciones y 640 poses; `GALERIA.html` actualizada a celdas de 64 px.
+- `python3 tools/dungeon_storage_smoke.py` y `python3 tools/duel_wire_smoke.py`: **OK**.
+- `./gradlew :shared:jvmTest`: **108/108 pruebas correctas** (se corrigió la expectativa del test del rey y se añadieron pruebas de respaldo del catálogo y del catálogo publicado).
+- `./gradlew :androidApp:lintDebug`: **0 errores**, 21 avisos (versiones disponibles e iconos de lanzador).
+- `./gradlew :androidApp:assembleDebug`: **BUILD SUCCESSFUL**; APK debug `0.8.1-2.5d-preview` (`versionCode 8`), 21 465 727 bytes.
+- APK publicado en [`docs/downloads/ajedrez-rpg-debug.apk`](../../docs/downloads/ajedrez-rpg-debug.apk); SHA-256: `e8d8917a707ea38b740104853c373adab2e95b628e0efc11c92c44faa4f07bdc`.
+
+Pendiente en dispositivo físico: revisar legibilidad en 360/412/800 dp con fuente al 200 %, TalkBack, movimiento reducido real y fluidez/consumo de la marcha y los destellos en un teléfono Android. No se modificó la lógica de juego durante este plan.

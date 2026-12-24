@@ -35,3 +35,10 @@ En dispositivo quedan por verificar la carga inicial, la orientación del tabler
   - `python3 tools/dungeon_storage_smoke.py`, `python3 tools/art_check.py` y `python3 tools/duel_wire_smoke.py`: OK (`gallery_smoke.cjs` pendiente por ausencia de `node`).
   - `:shared:jvmTest`: **99/99 pruebas correctas** (incluye `BackupCodecTest`).
   - Esquema Room `5.json` generado y APK debug compilado (`0.8.0-arte-preview`).
+
+## Actualización 2.5D (`0.8.1-2.5d-preview`)
+
+- `line_units.png` y `march_units.png` pasan a celdas de **64 × 64 px** (atlas 512 × 512 y 896 × 2560) y los 48 sprites base a 64 × 64, generados desde los maestros de 32 × 32 mediante `python3 art-source/export-tools/build_pixel_art.py`.
+- Los scripts `art-source/fase8/line.cjs` y `march.cjs` escriben ahora las referencias 32 × 32 en `art-source/referencia/atlas_32/` y ya no sobrescriben los recursos publicados.
+- `GALERIA.html` y `tools/gallery_smoke.cjs` leen las celdas de 64 px; el detalle completo del lote está en [`FASE_2_5D.md`](FASE_2_5D.md).
+- Verificación final en PC: `:shared:jvmTest` 108/108, `:androidApp:assembleDebug` correcto y `:androidApp:lintDebug` con 0 errores.
