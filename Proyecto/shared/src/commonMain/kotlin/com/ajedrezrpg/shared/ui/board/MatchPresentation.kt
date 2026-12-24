@@ -49,6 +49,19 @@ fun displayedRankLabels(boardFlipped: Boolean): List<String> =
 
 const val BOARD_MAX_SIZE_DP = 560f
 const val BOARD_RANK_GUTTER_DP = 22f
+const val BOARD_MOVE_ANIMATION_STEPS = 6
+
+/**
+ * Mientras una pieza viaja entre casillas, el estado lógico ya está en el destino
+ * pero el dibujo sigue interpolando desde el origen. Un toque en esa ventana debe
+ * asentar la animación en lugar de resolverlo contra una casilla que el jugador
+ * todavía ve ocupada o vacía.
+ */
+fun isBoardMoveAnimationPending(
+    step: Int,
+    lastMove: Move?,
+    reducedMotion: Boolean
+): Boolean = !reducedMotion && lastMove != null && step in 0 until BOARD_MOVE_ANIMATION_STEPS
 
 /**
  * Lado del tablero cuadrado a partir del ancho disponible. Deja sitio a las
@@ -320,6 +333,7 @@ fun explainIllegalBoardMove(
 
     if (piece.kind == PieceKind.PAWN) {
         val dir = if (piece.side == Side.WHITE) 1 else -1
+        val startRank = if (piece.side == Side.WHITE) 1 else 6
         val destPiece = position.board[to]
         if (to.file == from.file) {
             if (destPiece != null) {
@@ -327,6 +341,15 @@ fun explainIllegalBoardMove(
                     "El peón en ${from.algebraic} no puede avanzar a ${to.algebraic}: la casilla está ocupada.",
                     isWarning = true
                 )
+            }
+            if (to.rank - from.rank == dir * 2 && from.rank == startRank) {
+                val middle = from.offset(0, dir)
+                if (middle != null && !position.board.isEmpty(middle)) {
+                    return BoardNotice(
+                        "El peón en ${from.algebraic} no puede avanzar dos casillas: hay una pieza en ${middle.algebraic} bloqueando el camino.",
+                        isWarning = true
+                    )
+                }
             }
             return BoardNotice(
                 "El peón en ${from.algebraic} no puede moverse a ${to.algebraic}: solo avanza en línea recta una casilla (o dos desde su fila inicial).",

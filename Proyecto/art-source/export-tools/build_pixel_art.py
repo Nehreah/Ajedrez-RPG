@@ -10,8 +10,9 @@ Pasos:
 1. Lee las paletas por orden de `art-source/palettes/*.json`.
 2. Lee los 48 sprites originales (32x32) de `art-source/referencia/arte/` y los
    atlas originales (32x32 por celda) de `art-source/referencia/atlas_32/`.
-3. Aplica realce direccional 2.5D (luz cálida arriba-izquierda y sombra fría
-   abajo-derecha con hue-shifting) y reescala a 64x64 con vecino más cercano.
+3. Aplica realce direccional 2.5D en dos capas (luz cálida arriba-izquierda,
+   sombra fría abajo-derecha con hue-shifting, borde iluminado y oclusión
+   ambiental en el contorno inferior) y reescala a 64x64 con vecino más cercano.
 4. Escribe los maestros editables en `art-source/pixel-masters/`.
 5. Publica los PNG en `shared/src/commonMain/composeResources/drawable/` y el
    catálogo de anclajes/metadatos en `composeResources/files/catalog.json`.
@@ -46,10 +47,13 @@ TARGET_TILE = 64
 ANCHOR_X = 0.5
 ANCHOR_Y = 0.90  # centro inferior de la peana normalizado en el lienzo 64x64
 
-# Realce direccional sutil: conserva el pixel art original y añade un bisel de 1 px
-# dentro del contorno oscuro (luz cálida arriba-izquierda, sombra fría abajo-derecha).
-HIGHLIGHT_STRENGTH = 0.38
-SHADOW_STRENGTH = 0.34
+# Realce direccional 2.5D: conserva el pixel art original y añade un contorno
+# iluminado/oscurizado, un bisel interior y una segunda capa de oclusión ambiental.
+HIGHLIGHT_STRENGTH = 0.44
+SHADOW_STRENGTH = 0.40
+RIM_LIGHT_STRENGTH = 0.22
+RIM_SHADOW_STRENGTH = 0.24
+INNER_LAYER_STRENGTH = 0.16
 
 # Atlas de retratos y panoramas: no se modifican, solo se catalogan.
 STATIC_ATLASES = {
@@ -104,14 +108,35 @@ def enhance_tile(tile: Image.Image, palette: dict) -> Image.Image:
     for y in range(size):
         for x in range(size):
             r, g, b, a = pixels[x, y]
-            if a == 0 or is_boundary(x, y):
+            if a == 0:
                 continue
+
             lit_edge = is_boundary(x, y - 1) or is_boundary(x - 1, y)
             shade_edge = is_boundary(x, y + 1) or is_boundary(x + 1, y)
+
+            if is_boundary(x, y):
+                # Contorno: luz cálida en caras superior/izquierda y sombra fría en
+                # inferior/derecha, manteniendo el trazo original del sprite.
+                if lit_edge and not shade_edge:
+                    out[x, y] = (*blend((r, g, b), light, RIM_LIGHT_STRENGTH), a)
+                elif shade_edge and not lit_edge:
+                    out[x, y] = (*blend((r, g, b), shade, RIM_SHADOW_STRENGTH), a)
+                continue
+
             if lit_edge and not shade_edge:
                 out[x, y] = (*blend((r, g, b), light, HIGHLIGHT_STRENGTH), a)
-            elif shade_edge and not lit_edge:
+                continue
+            if shade_edge and not lit_edge:
                 out[x, y] = (*blend((r, g, b), shade, SHADOW_STRENGTH), a)
+                continue
+
+            # Segunda capa a 2 px del borde: refuerza el volumen sin tocar el dibujo.
+            lit_inner = is_boundary(x - 2, y) or is_boundary(x, y - 2)
+            shade_inner = is_boundary(x + 2, y) or is_boundary(x, y + 2)
+            if shade_inner and not lit_inner and not lit_edge:
+                out[x, y] = (*blend((r, g, b), shade, INNER_LAYER_STRENGTH), a)
+            elif lit_inner and not shade_inner and not shade_edge:
+                out[x, y] = (*blend((r, g, b), light, INNER_LAYER_STRENGTH), a)
     return result
 
 
@@ -202,7 +227,12 @@ def write_catalog(palettes: dict[str, dict], sprites: list[dict], atlases: dict)
             "direction": "superior-izquierda",
             "highlight": "#FFE8BE",
             "shadowRebound": "#3A355E",
-            "rimPixels": 1,
+            "rimPixels": 2,
+            "highlightStrength": HIGHLIGHT_STRENGTH,
+            "shadowStrength": SHADOW_STRENGTH,
+            "rimLightStrength": RIM_LIGHT_STRENGTH,
+            "rimShadowStrength": RIM_SHADOW_STRENGTH,
+            "ambientOcclusionPixels": 2,
         },
         "shadow": {
             "offsetX": 0.02,

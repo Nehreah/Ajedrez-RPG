@@ -51,7 +51,6 @@ import com.ajedrezrpg.shared.domain.progression.ProgressionCatalog
 import com.ajedrezrpg.shared.domain.progression.SoldierSpecialization
 import com.ajedrezrpg.shared.domain.progression.TitleId
 import com.ajedrezrpg.shared.domain.progression.TrainingCatalog
-import com.ajedrezrpg.shared.domain.progression.TrainingKind
 
 @Composable
 fun BarracksScreen(
@@ -272,28 +271,94 @@ fun BarracksScreen(
                 }
             }
 
-            BarracksSectionTitle(title = "Entrenamiento")
+            BarracksSectionTitle(title = "Academia del cuartel")
+
+            val completedTraining = progression.completedTrainingProblemIds
+            val solvedTraining = TrainingCatalog.solvedCount(completedTraining)
+            val totalTraining = TrainingCatalog.problems.size
+            val nextTraining = TrainingCatalog.nextUnsolved(completedTraining)
+
+            AjedrezCard(highlighted = nextTraining != null) {
+                if (nextTraining != null) {
+                    val nextIndex = TrainingCatalog.indexOf(nextTraining.id) + 1
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatusPill(text = "Siguiente lección", highlighted = true)
+                        Text(
+                            text = "Lección $nextIndex de $totalTraining",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = "${nextTraining.kind.title} · ${nextTraining.title}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = nextTraining.prompt,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (nextTraining.lesson.isNotBlank()) {
+                        Text(
+                            text = "Idea clave: ${nextTraining.lesson}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    AjedrezPrimaryButton(
+                        text = "Comenzar desafío",
+                        onClick = { onOpenTraining(nextTraining.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("start_next_training")
+                    )
+                } else {
+                    StatusPill(text = "Ruta completada", highlighted = true)
+                    Text(
+                        text = "Has superado las $totalTraining lecciones del cuartel.",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Repite cualquier desafío desde la ruta para seguir entrenando y ganar recursos.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             Text(
-                text = "🪙  +${catalog.trainingReward.gold} oro · +${catalog.trainingReward.supplies} provisión · +${catalog.trainingReward.knowledge} conocimiento por desafío",
+                text = "Ruta de aprendizaje · $solvedTraining de $totalTraining superadas",
                 style = MaterialTheme.typography.bodySmall,
                 color = MedievalColors.Gold,
                 textAlign = TextAlign.Center
             )
+            Text(
+                text = "🪙  +${catalog.trainingReward.gold} oro · +${catalog.trainingReward.supplies} provisión · +${catalog.trainingReward.knowledge} conocimiento por desafío",
+                style = MaterialTheme.typography.bodySmall,
+                color = MedievalColors.Subtext,
+                textAlign = TextAlign.Center
+            )
 
             Column(modifier = Modifier.fillMaxWidth()) {
-                TrainingCatalog.problems.forEach { problem ->
-                    val solved = problem.id in progression.completedTrainingProblemIds
-                    val glyph = when (problem.kind) {
-                        TrainingKind.CORONATION -> "♙"
-                        TrainingKind.FORK -> "♘"
-                        TrainingKind.PIN -> "♗"
-                        TrainingKind.MATE -> "♕"
-                    }
+                TrainingCatalog.problems.forEachIndexed { index, problem ->
+                    val solved = problem.id in completedTraining
+                    val isNext = problem.id == nextTraining?.id
                     MedievalMenuRow(
-                        title = problem.kind.title,
-                        subtitle = if (solved) "${problem.title} · Resuelto" else problem.title,
-                        leadingGlyph = glyph,
+                        title = "Lección ${index + 1} · ${problem.kind.title}",
+                        subtitle = "${problem.title} · ${
+                            when {
+                                solved -> "Resuelto"
+                                isNext -> "Siguiente"
+                                else -> "Pendiente"
+                            }
+                        }",
+                        leadingGlyph = if (solved) "✓" else problem.kind.glyph,
                         onClick = { onOpenTraining(problem.id) },
                         modifier = Modifier.testTag("open_training_${problem.id}")
                     )

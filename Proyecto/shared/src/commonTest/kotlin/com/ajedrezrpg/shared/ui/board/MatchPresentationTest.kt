@@ -22,6 +22,7 @@ import com.ajedrezrpg.shared.domain.chess.Square
 import com.ajedrezrpg.shared.domain.chess.VariantVictoryReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MatchPresentationTest {
@@ -213,6 +214,16 @@ class MatchPresentationTest {
     }
 
     @Test
+    fun toqueDuranteAnimacionSeAsientaSinResolverCasillaEquivocada() {
+        val move = Move(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4"))
+        assertTrue(isBoardMoveAnimationPending(step = 0, lastMove = move, reducedMotion = false))
+        assertTrue(isBoardMoveAnimationPending(step = 5, lastMove = move, reducedMotion = false))
+        assertFalse(isBoardMoveAnimationPending(step = 6, lastMove = move, reducedMotion = false))
+        assertFalse(isBoardMoveAnimationPending(step = 3, lastMove = move, reducedMotion = true))
+        assertFalse(isBoardMoveAnimationPending(step = 3, lastMove = null, reducedMotion = false))
+    }
+
+    @Test
     fun movimientosLegalesDePeonAlPasoYEnroqueSonIntuitivos() {
         // Captura al paso tocando peón origen y casilla destino vacía.
         val epPos = ChessRules.fromFen("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1")
@@ -303,6 +314,20 @@ class MatchPresentationTest {
             aiThinking = false
         )
         assertTrue(doublePushBlocked.message.contains("solo avanza"))
+
+        // El doble avance con una pieza en la casilla intermedia señala el bloqueo real.
+        val blockedDoublePos = ChessRules.fromFen("4k3/8/8/8/8/4n3/4P3/4K3 w - - 0 1")
+        val blockedDouble = explainIllegalBoardMove(
+            position = blockedDoublePos,
+            outcome = ChessRules.evaluateOutcome(blockedDoublePos),
+            from = Square.fromAlgebraic("e2"),
+            to = Square.fromAlgebraic("e4"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(blockedDouble.isWarning)
+        assertTrue(blockedDouble.message.contains("e3"))
+        assertTrue(blockedDouble.message.contains("bloqueando"))
 
         val notYourTurn = explainBoardSelection(
             position = emptyDiagonal,

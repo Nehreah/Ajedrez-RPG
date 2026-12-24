@@ -58,24 +58,24 @@ Medición con Pillow 10.2 (`lossless=True`, `method=6`):
 
 | Conjunto | PNG | WebP sin pérdida |
 |---|---:|---:|
-| 48 sprites 64×64 | 53 786 B | 24 412 B |
-| `line_units.png` + `march_units.png` | 319 959 B | 47 886 B |
-| **Total generado 2.5D** | **373 745 B** | **72 298 B** |
-| Todos los recursos gráficos (incluidos retratos y panoramas) | 7 687 398 B | 6 131 566 B |
+| 48 sprites 64×64 | 72 773 B | 33 262 B |
+| `line_units.png` + `march_units.png` | 427 897 B | 64 670 B |
+| **Total generado 2.5D** | **500 670 B** | **97 932 B** |
+| Todos los recursos gráficos (incluidos retratos y panoramas) | 7 814 323 B | 7 411 585 B |
 
 Se mantiene **PNG** en este lote: el ahorro principal (≈1,55 MiB) proviene de retratos y panoramas preexistentes, mientras que los sprites/atlas nuevos solo ahorran ≈0,29 MiB y se benefician de compatibilidad directa con `ImageIO` en las pruebas JVM y con el pipeline 2D actual. Reevaluar si se ajusta el presupuesto del APK o se migran también los atlas estáticos.
 
 ## Validación ejecutada (PC)
 
 - `python3 art-source/export-tools/build_pixel_art.py`: **OK**, 48 sprites 64×64, 2 atlas 2.5D y catálogo.
-- `python3 art-source/export-tools/audit_assets.py`: **OK**, 48 sprites + 5 atlas (7,33 MiB) y catálogo coherente.
+- `python3 art-source/export-tools/audit_assets.py`: **OK**, 48 sprites + 5 atlas (7,45 MiB) y catálogo coherente.
 - `python3 tools/art_check.py`: **OK**, 48 recursos originales 32×32, 64 celdas únicas 64×64, 16 retratos, 4 panoramas y 112 secuencias de marcha (560 fotogramas 64×64).
 - `node tools/gallery_smoke.cjs`: **OK**, 128 selecciones y 640 poses; `GALERIA.html` actualizada a celdas de 64 px.
 - `python3 tools/dungeon_storage_smoke.py` y `python3 tools/duel_wire_smoke.py`: **OK**.
-- `./gradlew :shared:jvmTest`: **116/116 pruebas correctas** (se corrigió la expectativa del test del rey, se añadieron pruebas de respaldo del catálogo y del catálogo publicado, perft más profundos, validación estricta de FEN/UCI, captura al paso defensiva, avisos de tablero y flujo de tablas/jugada ilegal rival).
+- `./gradlew :shared:jvmTest`: **119/119 pruebas correctas** (se corrigió la expectativa del test del rey, se añadieron pruebas de respaldo del catálogo y del catálogo publicado, perft más profundos, validación estricta de FEN/UCI, captura al paso defensiva, avisos de tablero y flujo de tablas/jugada ilegal rival).
 - `./gradlew :androidApp:lintDebug`: **0 errores**, 21 avisos (versiones disponibles e iconos de lanzador).
-- `./gradlew :androidApp:assembleDebug`: **BUILD SUCCESSFUL**; APK debug `0.8.2-2.5d-preview` (`versionCode 9`), 21 463 672 bytes.
-- APK publicado en [`docs/downloads/ajedrez-rpg-debug.apk`](../../docs/downloads/ajedrez-rpg-debug.apk); SHA-256: `997e32837cba55745cf553e26d1b05b63bb463b1e72bd39ebba61a27cc595f10`.
+- `./gradlew :androidApp:assembleDebug`: **BUILD SUCCESSFUL**; APK debug `0.8.3-2.5d-preview` (`versionCode 10`), 21 623 428 bytes.
+- APK publicado en [`docs/downloads/ajedrez-rpg-debug.apk`](../../docs/downloads/ajedrez-rpg-debug.apk); SHA-256: `0758fed0081580702eaeb5c27b16e9f2c90cc96d2c70fb7687e650a0b1911a63`.
 
 ## Actualización 0.8.2 · tablero intuitivo y reglas reforzadas
 
@@ -84,5 +84,14 @@ Se mantiene **PNG** en este lote: el ahorro principal (≈1,55 MiB) proviene de 
 - El sonido de jugada solo se dispara cuando se añade una jugada nueva (no al reabrir partidas ni al reclamar tablas).
 - `ChessMoveGenerator` exige fila correcta y peón enemigo presente para generar captura al paso; `ChessRules.fromFen`, `CastlingRights.fromFen` y `RecordedMove.toMove` rechazan FEN/UCI malformados en lugar de aceptarlos en silencio.
 - Pruebas nuevas: perft inicial a profundidad 4 y Kiwipete a profundidad 3, FEN/UCI inválidos, captura al paso sin peón capturable, flujo de jugada ilegal de la IA, reclamación de tablas persistida y atajos de peón/promoción/aviso.
+
+## Actualización 0.8.3 · entrenamiento progresivo, arte 2.5D y toques durante la animación
+
+- **Academia del cuartel ampliada a 11 lecciones progresivas:** fundamentos (avance doble del peón, salto del caballo y captura diagonal), apertura y enroque (enroque corto, ocupa el centro y desarrolla piezas), defensa ante jaque (bloqueo), coronación, tenedor, clavada y mate en una. Cada problema incluye `lesson` (idea clave antes de jugar), `hint`, y `explanation` (refuerzo al acertar); los IDs históricos y la recompensa repetible se conservan.
+- **Auto-avance y feedback en entrenamiento:** `TrainingScreen` usa el tablero 2.5D con `UnitRenderer`, muestra progreso de ruta, selección/destinos legales, promoción, explicación tras acertar y avanza automáticamente a la siguiente lección (o permite hacerlo al instante), cerrando la ruta al completar la última.
+- **Cuartel con ruta visible:** `BarracksScreen` muestra la siguiente lección recomendada, progreso resuelto/total y las 11 lecciones numeradas con su estado (resuelta, siguiente o pendiente).
+- **Toques durante la animación de jugada:** si el jugador toca el tablero mientras una pieza se desliza, la animación se asienta al instante (`step = 6`) y ese toque se consume, evitando evaluar la pulsación contra una posición visual desincronizada. Cubierto por `isBoardMoveAnimationPending` y pruebas en `MatchPresentationTest`.
+- **Arte 2.5D con más relieve:** `build_pixel_art.py` añade contorno iluminado/oscurecido (2 px de remate direccional), bisel interior y oclusión ambiental de 2 px manteniendo las esquinas transparentes; `UnitRenderer` refuerza la sombra de contacto (sombra ambiental ancha + núcleo) y el brillo de la peana. Los 48 sprites, `line_units.png` y `march_units.png` se regeneraron y validaron con `art_check.py` y `audit_assets.py`.
+- **Validación:** `:shared:jvmTest` **119/119** (nuevo `TrainingCatalogTest` y pruebas de animación), `:androidApp:assembleDebug` correcto (`0.8.3-2.5d-preview`, `versionCode 10`, 21 623 428 bytes) y `:androidApp:lintDebug` **0 errores** (21 avisos conocidos). Se eliminó un test de diagnóstico temporal `PerftDiagTest` ya cubierto por las suite de perft.
 
 Pendiente en dispositivo físico: revisar legibilidad en 360/412/800 dp con fuente al 200 %, TalkBack, movimiento reducido real y fluidez/consumo de la marcha y los destellos en un teléfono Android. No se modificó la lógica de juego durante este plan.

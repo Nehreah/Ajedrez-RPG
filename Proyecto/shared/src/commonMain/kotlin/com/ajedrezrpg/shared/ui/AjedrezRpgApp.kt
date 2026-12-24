@@ -482,10 +482,11 @@ fun AjedrezRpgApp(
                                 val kingdom = state.kingdom
                                 if (kingdom != null) {
                                     TrainingScreen(
+                                        kingdom = kingdom,
                                         problemId = route.problemId,
                                         progression = state.progression,
-                                        onSolve = { move ->
-                                            stateHolder.solveTrainingProblem(route.problemId, move)
+                                        onSolve = { solvedId, move ->
+                                            stateHolder.solveTrainingProblem(solvedId, move)
                                         },
                                         onBack = { stateHolder.navigateBack() }
                                     )

@@ -4,10 +4,10 @@ Juego de ajedrez con elementos de RPG para Android, construido con **Kotlin Mult
 
 ## Descarga directa (APK de prueba)
 
-- **APK de prueba (`0.8.2-2.5d-preview`, debug):** [Descargar `ajedrez-rpg-debug.apk`](docs/downloads/ajedrez-rpg-debug.apk) (~20 MB · Android 8.0+ / API 26)
+- **APK de prueba (`0.8.3-2.5d-preview`, debug):** [Descargar `ajedrez-rpg-debug.apk`](docs/downloads/ajedrez-rpg-debug.apk) (~20 MB · Android 8.0+ / API 26)
 - **Enlace directo desde GitHub:** [https://github.com/Nehreah/Ajedrez-RPG/raw/main/docs/downloads/ajedrez-rpg-debug.apk](https://github.com/Nehreah/Ajedrez-RPG/raw/main/docs/downloads/ajedrez-rpg-debug.apk)
 - **Página de presentación (`docs/index.html`):** [Ver índice web](docs/index.html) (GitHub Pages: `https://nehreah.github.io/Ajedrez-RPG/`)
-- **SHA-256:** `997e32837cba55745cf553e26d1b05b63bb463b1e72bd39ebba61a27cc595f10`
+- **SHA-256:** `0758fed0081580702eaeb5c27b16e9f2c90cc96d2c70fb7687e650a0b1911a63`
 
 > Este APK es de **depuración para pruebas**. Más adelante se publicará la versión firmada fuera del repositorio.
 
@@ -16,7 +16,7 @@ Juego de ajedrez con elementos de RPG para Android, construido con **Kotlin Mult
 - **Reino y ejército persistente:** 16 soldados con ID permanente, rasgos, emblema, origen y vestidor individual (**Campaña** / **Gala**) en cuatro órdenes (*Vigilia de Ónice*, *Caballeros del Alba*, *Guardia de la Raíz* y *Jinetes del Astrolabio*).
 - **Motor de ajedrez en Kotlin puro:** enroque, captura al paso, cuatro promociones conservando `PieceId`, tablas automáticas y reclamables, reproducción de historial y variante `NO_ENEMY_KING`.
 - **Campaña *La caída de Eryndor*:** cuatro capítulos con guardado por jugada, bajas persistentes dentro de la expedición e IA táctica.
-- **Cuartel y memoria:** oro, provisiones y conocimiento offline, reclutamiento de sucesores sin borrar veteranos, entrenamiento gratuito y títulos verificables.
+- **Cuartel y memoria:** oro, provisiones y conocimiento offline, reclutamiento de sucesores sin borrar veteranos, entrenamiento gratuito progresivo con auto-avance y títulos verificables.
 - **Mazmorras y ahorcado:** expedientes derivados de capturas de campaña en español (Ñ independiente y tildes equivalentes) guardados en Room v5.
 - **Duelo cercano (opcional bajo demanda):** entre dos teléfonos Android por Bluetooth clásico o Wi-Fi LAN con código de 12 cifras y reconexión.
 - **Arte 2.5D sin Blender:** sprites pixel art de 64 × 64 con luz direccional, peana con grosor, sombra proyectada, catálogo de paletas por orden, respaldo de sprites y animaciones de marcha/selección/captura/jaque respetando el modo de movimiento reducido, todo renderizado en Compose.
@@ -24,8 +24,9 @@ Juego de ajedrez con elementos de RPG para Android, construido con **Kotlin Mult
 
 ## Estado actual
 
-- **Fases 0–9 (código) + lote 2.5D:** verificadas en PC con **116/116 pruebas JVM** (`:shared:jvmTest`), compilación debug correcta (`:androidApp:assembleDebug`, versión `0.8.2-2.5d-preview`, `versionCode 9`) y **0 errores** en `:androidApp:lintDebug` (21 avisos de versiones disponibles e iconos de lanzador).
-- **Tablero y reglas (0.8.2):** resaltado intuitivo de selección, destinos legales, capturas, enroque y captura al paso con semántica accesible; avisos explicativos por pieza; validación FEN/UCI y generación de captura al paso endurecidas con pruebas adicionales de perft y flujo de partida.
+- **Fases 0–9 (código) + lote 2.5D:** verificadas en PC con **119/119 pruebas JVM** (`:shared:jvmTest`), compilación debug correcta (`:androidApp:assembleDebug`, versión `0.8.3-2.5d-preview`, `versionCode 10`) y **0 errores** en `:androidApp:lintDebug` (21 avisos de versiones disponibles e iconos de lanzador).
+- **Tablero y reglas (0.8.3):** resaltado intuitivo de selección, destinos legales, capturas, enroque y captura al paso con semántica accesible; avisos explicativos por pieza; validación FEN/UCI y generación de captura al paso endurecidas; los toques durante la animación de jugada asientan la pieza y no seleccionan una casilla desincronizada.
+- **Entrenamiento y arte 2.5D (0.8.3):** academia del cuartel con 11 lecciones progresivas (fundamentos, apertura/enroque, defensa, coronación, táctica y mate), idea clave, pista, explicación al acertar y auto-avance; el entrenamiento usa el tablero 2.5D y el arte suma contorno direccional, bisel interior, oclusión ambiental y sombra de contacto reforzada.
 - **Fase 10:** **desactivada** (`FeatureFlags.PHASE_10_ENABLED = false`) hasta reactivación manual por el usuario.
 - **Pendiente en dispositivo físico / publicación:** migración Room `4 → 5` sobre datos reales, prueba de copias SAF, duelo cercano en dos teléfonos, revisión de accesibilidad (`360/412/800 dp`, fuente `200 %`, TalkBack), mediciones de rendimiento y firma del AAB fuera del repositorio.
 

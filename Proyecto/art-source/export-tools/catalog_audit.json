@@ -11,7 +11,7 @@
   },
   "spriteCount": 48,
   "atlasCount": 5,
-  "totalResourceBytes": 7687398,
+  "totalResourceBytes": 7814323,
   "atlases": [
     {
       "file": "line_units.png",
@@ -19,7 +19,7 @@
       "height": 512,
       "mode": "RGBA",
       "tile": 64,
-      "bytes": 26188
+      "bytes": 33414
     },
     {
       "file": "march_units.png",
@@ -27,7 +27,7 @@
       "height": 2560,
       "mode": "RGBA",
       "tile": 64,
-      "bytes": 293771
+      "bytes": 394483
     },
     {
       "file": "line_faces.png",
@@ -64,7 +64,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 986
+      "bytes": 1290
     },
     {
       "id": "onice_raso_gala",
@@ -75,7 +75,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1039
+      "bytes": 1402
     },
     {
       "id": "onice_jinete_campana",
@@ -86,7 +86,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1228
+      "bytes": 1705
     },
     {
       "id": "onice_jinete_gala",
@@ -97,7 +97,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1279
+      "bytes": 1771
     },
     {
       "id": "onice_pesado_campana",
@@ -108,7 +108,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 932
+      "bytes": 1242
     },
     {
       "id": "onice_pesado_gala",
@@ -119,7 +119,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 927
+      "bytes": 1236
     },
     {
       "id": "onice_lancero_campana",
@@ -130,7 +130,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1149
+      "bytes": 1611
     },
     {
       "id": "onice_lancero_gala",
@@ -141,7 +141,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1225
+      "bytes": 1683
     },
     {
       "id": "onice_reina_campana",
@@ -152,7 +152,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1115
+      "bytes": 1452
     },
     {
       "id": "onice_reina_gala",
@@ -163,7 +163,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1157
+      "bytes": 1503
     },
     {
       "id": "onice_rey_campana",
@@ -174,7 +174,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1166
+      "bytes": 1569
     },
     {
       "id": "onice_rey_gala",
@@ -185,7 +185,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1284
+      "bytes": 1704
     },
     {
       "id": "alba_raso_campana",
@@ -196,7 +196,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 975
+      "bytes": 1329
     },
     {
       "id": "alba_raso_gala",
@@ -207,7 +207,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1028
+      "bytes": 1420
     },
     {
       "id": "alba_jinete_campana",
@@ -218,7 +218,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1221
+      "bytes": 1715
     },
     {
       "id": "alba_jinete_gala",
@@ -229,7 +229,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1269
+      "bytes": 1773
     },
     {
       "id": "alba_pesado_campana",
@@ -240,7 +240,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 933
+      "bytes": 1253
     },
     {
       "id": "alba_pesado_gala",
@@ -251,7 +251,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 921
+      "bytes": 1229
     },
     {
       "id": "alba_lancero_campana",
@@ -262,7 +262,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1172
+      "bytes": 1638
     },
     {
       "id": "alba_lancero_gala",
@@ -273,7 +273,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1236
+      "bytes": 1715
     },
     {
       "id": "alba_reina_campana",
@@ -284,7 +284,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1117
+      "bytes": 1477
     },
     {
       "id": "alba_reina_gala",
@@ -295,7 +295,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1166
+      "bytes": 1531
     },
     {
       "id": "alba_rey_campana",
@@ -306,7 +306,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1186
+      "bytes": 1575
     },
     {
       "id": "alba_rey_gala",
@@ -317,7 +317,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1282
+      "bytes": 1699
     },
     {
       "id": "raiz_raso_campana",
@@ -328,7 +328,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 980
+      "bytes": 1297
     },
     {
       "id": "raiz_raso_gala",
@@ -339,7 +339,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1024
+      "bytes": 1359
     },
     {
       "id": "raiz_jinete_campana",
@@ -350,7 +350,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1214
+      "bytes": 1700
     },
     {
       "id": "raiz_jinete_gala",
@@ -361,7 +361,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1266
+      "bytes": 1757
     },
     {
       "id": "raiz_pesado_campana",
@@ -372,7 +372,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 935
+      "bytes": 1241
     },
     {
       "id": "raiz_pesado_gala",
@@ -383,7 +383,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 926
+      "bytes": 1225
     },
     {
       "id": "raiz_lancero_campana",
@@ -394,7 +394,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1161
+      "bytes": 1617
     },
     {
       "id": "raiz_lancero_gala",
@@ -405,7 +405,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1225
+      "bytes": 1706
     },
     {
       "id": "raiz_reina_campana",
@@ -416,7 +416,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1115
+      "bytes": 1472
     },
     {
       "id": "raiz_reina_gala",
@@ -427,7 +427,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1142
+      "bytes": 1517
     },
     {
       "id": "raiz_rey_campana",
@@ -438,7 +438,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1143
+      "bytes": 1559
     },
     {
       "id": "raiz_rey_gala",
@@ -449,7 +449,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1256
+      "bytes": 1669
     },
     {
       "id": "astro_raso_campana",
@@ -460,7 +460,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1011
+      "bytes": 1298
     },
     {
       "id": "astro_raso_gala",
@@ -471,7 +471,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1019
+      "bytes": 1378
     },
     {
       "id": "astro_jinete_campana",
@@ -482,7 +482,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1215
+      "bytes": 1696
     },
     {
       "id": "astro_jinete_gala",
@@ -493,7 +493,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1255
+      "bytes": 1763
     },
     {
       "id": "astro_pesado_campana",
@@ -504,7 +504,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 931
+      "bytes": 1249
     },
     {
       "id": "astro_pesado_gala",
@@ -515,7 +515,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 927
+      "bytes": 1243
     },
     {
       "id": "astro_lancero_campana",
@@ -526,7 +526,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1128
+      "bytes": 1595
     },
     {
       "id": "astro_lancero_gala",
@@ -537,7 +537,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1210
+      "bytes": 1679
     },
     {
       "id": "astro_reina_campana",
@@ -548,7 +548,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1115
+      "bytes": 1462
     },
     {
       "id": "astro_reina_gala",
@@ -559,7 +559,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1158
+      "bytes": 1523
     },
     {
       "id": "astro_rey_campana",
@@ -570,7 +570,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1166
+      "bytes": 1562
     },
     {
       "id": "astro_rey_gala",
@@ -581,7 +581,7 @@
         "x": 0.5,
         "y": 0.9
       },
-      "bytes": 1271
+      "bytes": 1684
     }
   ],
   "catalog": {

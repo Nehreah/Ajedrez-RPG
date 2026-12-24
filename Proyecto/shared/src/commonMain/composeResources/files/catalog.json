@@ -13,7 +13,12 @@
     "direction": "superior-izquierda",
     "highlight": "#FFE8BE",
     "shadowRebound": "#3A355E",
-    "rimPixels": 1
+    "rimPixels": 2,
+    "highlightStrength": 0.44,
+    "shadowStrength": 0.4,
+    "rimLightStrength": 0.22,
+    "rimShadowStrength": 0.24,
+    "ambientOcclusionPixels": 2
   },
   "shadow": {
     "offsetX": 0.02,

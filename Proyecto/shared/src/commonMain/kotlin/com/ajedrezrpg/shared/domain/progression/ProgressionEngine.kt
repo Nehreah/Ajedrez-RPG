@@ -232,8 +232,7 @@ object ProgressionEngine {
         } ?: return ProgressionAction.failure(
             "Movimiento no legal: ${move.uci}."
         )
-        val solution = problem.solutionMove()
-        if (legalMove.to != solution.to || legalMove.from != solution.from || legalMove.promotion != solution.promotion) {
+        if (!problem.isSolution(legalMove)) {
             return ProgressionAction.failure(
                 "La jugada ${move.uci} es legal, pero no resuelve el problema de ${problem.kind.title.lowercase()}."
             )

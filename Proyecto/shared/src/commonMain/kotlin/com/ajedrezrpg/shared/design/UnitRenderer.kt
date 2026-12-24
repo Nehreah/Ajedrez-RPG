@@ -144,10 +144,21 @@ fun UnitRenderer(
             val shadowScale = (1f - liftFactor * 0.55f).coerceIn(0.65f, 1f)
             val shadowW = w * 0.56f * shadowScale
             val shadowH = h * 0.16f * shadowScale
+            // Sombra ambiental ancha + núcleo de contacto más oscuro bajo la peana.
+            drawOval(
+                color = Color.Black.copy(alpha = 0.20f * shadowScale),
+                topLeft = Offset(baseCx - shadowW * 0.58f + w * 0.02f, baseCy - shadowH * 0.72f + h * 0.02f),
+                size = Size(shadowW * 1.16f, shadowH * 1.45f)
+            )
             drawOval(
                 color = Color.Black.copy(alpha = 0.36f * shadowScale),
                 topLeft = Offset(baseCx - shadowW / 2f + w * 0.02f, baseCy - shadowH / 2f + h * 0.02f),
                 size = Size(shadowW, shadowH)
+            )
+            drawOval(
+                color = Color.Black.copy(alpha = 0.24f * shadowScale),
+                topLeft = Offset(baseCx - shadowW * 0.38f + w * 0.02f, baseCy - shadowH * 0.28f + h * 0.02f),
+                size = Size(shadowW * 0.76f, shadowH * 0.58f)
             )
 
             val pedW = w * 0.54f
@@ -182,11 +193,16 @@ fun UnitRenderer(
                 size = Size(pedW, pedH),
                 style = Stroke(width = 1.4.dp.toPx())
             )
-            // Gema frontal con el brillo de la orden.
+            // Gema frontal con el brillo de la orden y reflejo superior de la peana.
             drawOval(
                 color = palette.glow,
                 topLeft = Offset(baseCx - pedW * 0.075f, pedY + pedH * 0.70f),
                 size = Size(pedW * 0.15f, pedH * 0.30f)
+            )
+            drawOval(
+                color = Color.White.copy(alpha = 0.30f),
+                topLeft = Offset(baseCx - pedW * 0.33f, pedY + pedH * 0.16f),
+                size = Size(pedW * 0.17f, pedH * 0.11f)
             )
         }
 
