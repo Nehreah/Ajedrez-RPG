@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.ajedrezrpg.shared.data.InMemoryCampaignRepository
 import com.ajedrezrpg.shared.data.InMemoryKingdomRepository
@@ -538,6 +540,42 @@ fun AjedrezRpgApp(
                     }
                 }
             }
+        }
+        val pendingResume = state.pendingResume
+        if (!state.isLoading && pendingResume != null) {
+            AlertDialog(
+                onDismissRequest = stateHolder::dismissPendingResume,
+                modifier = Modifier.testTag("continue_saved_game_dialog"),
+                title = { Text("Continuar partida: Sí o no") },
+                text = {
+                    Text(
+                        when (pendingResume) {
+                            is PendingResume.Campaign ->
+                                "Hay una expedición en curso guardada. Si eliges No, seguirás en el ejército " +
+                                    "y podrás retomarla desde Campaña sin perderla."
+                            is PendingResume.Match ->
+                                "Hay una partida guardada. Si eliges No, seguirás en el ejército " +
+                                    "y podrás retomarla desde Jugar partida sin perderla."
+                        }
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = stateHolder::confirmPendingResume,
+                        modifier = Modifier.testTag("continue_saved_game_yes")
+                    ) {
+                        Text("Sí")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = stateHolder::dismissPendingResume,
+                        modifier = Modifier.testTag("continue_saved_game_no")
+                    ) {
+                        Text("No")
+                    }
+                }
+            )
         }
     }
     }

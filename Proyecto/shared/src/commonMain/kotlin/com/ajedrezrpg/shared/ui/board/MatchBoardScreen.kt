@@ -7,6 +7,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
+import com.ajedrezrpg.shared.design.UnitAttackState
 import com.ajedrezrpg.shared.design.UnitMotionState
 import com.ajedrezrpg.shared.design.UnitRenderer
 import androidx.compose.foundation.background
@@ -51,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -784,20 +786,59 @@ internal fun MatchBoardGrid(
     val rankLabels = remember(match.boardFlipped) { displayedRankLabels(match.boardFlipped) }
 
     val reduce = LocalReducedMotion.current
+    val attackMove = lastMove != null && (lastMoveCapture || checkSquare != null)
+    val totalSteps = boardMoveAnimationTotalSteps(attackMove)
+    val attackDirection = remember(lastMove, checkSquare, lastMoveCapture, match.matchId) {
+        attackLungeDirection(
+            lastMove = lastMove,
+            checkSquare = checkSquare,
+            isCapture = lastMoveCapture,
+            boardFlipped = match.boardFlipped
+        )
+    }
+    val capturedUnit = remember(match.matchId, match.moveHistory.size) {
+        if (lastMoveCapture) capturedUnitForLastMove(match) else null
+    }
     var previous by remember(match.matchId) { mutableStateOf(match.moveHistory.size) }
     var step by remember(match.matchId, match.moveHistory.size, reduce) {
         mutableStateOf(
-            if (!reduce && lastMove != null && match.moveHistory.size == previous + 1) 0 else BOARD_MOVE_ANIMATION_STEPS
+            if (!reduce && lastMove != null && match.moveHistory.size == previous + 1) 0 else totalSteps
         )
     }
-    LaunchedEffect(match.matchId, match.moveHistory.size, reduce) {
+    LaunchedEffect(match.matchId, match.moveHistory.size, reduce, totalSteps) {
         previous = match.moveHistory.size
-        while (step < BOARD_MOVE_ANIMATION_STEPS) {
-            kotlinx.coroutines.delay(32L)
+        while (step < totalSteps) {
+            kotlinx.coroutines.delay(BOARD_ANIMATION_TICK_MS)
             step++
         }
     }
-    val moving = if (step < BOARD_MOVE_ANIMATION_STEPS && !reduce) lastMove else null
+    val animating = !reduce && lastMove != null && step < totalSteps
+    val moving = if (animating && step < BOARD_MOVE_ANIMATION_STEPS) lastMove else null
+    val moveProgress = boardMoveAnimationProgress(step)
+    val marchFrame = boardMoveAnimationFrame(step)
+    val attackProgress = if (animating) {
+        boardAttackAnimationProgress(step, attackMove)
+    } else {
+        null
+    }
+    val attackState = attackProgress?.let {
+        UnitAttackState(
+            dirX = attackDirection.first,
+            dirY = attackDirection.second,
+            progress = it
+        )
+    }
+    val ghostProgress = if (animating && capturedUnit != null) {
+        if (step < BOARD_MOVE_ANIMATION_STEPS) {
+            0f
+        } else {
+            (step - BOARD_MOVE_ANIMATION_STEPS)
+                .coerceIn(0, BOARD_ATTACK_ANIMATION_STEPS - 1)
+                .toFloat() / (BOARD_ATTACK_ANIMATION_STEPS - 1).toFloat()
+        }
+    } else {
+        null
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val gridSize = boardGridSizeDp(maxWidth.value).dp
@@ -835,7 +876,7 @@ internal fun MatchBoardGrid(
                         .border(1.5.dp, Color(0xFF2B2115))
                 ) {
                     rows.forEachIndexed { rowIndex, rowSquares ->
-                        val isMovingRow = moving?.to?.rank == rowSquares.first().rank
+                        val isMovingRow = animating && lastMove?.to?.rank == rowSquares.first().rank
                         val isSelectedRow = selectedSquare?.rank == rowSquares.first().rank
                         Row(
                             modifier = Modifier
@@ -850,6 +891,16 @@ internal fun MatchBoardGrid(
                             rowSquares.forEach { square ->
                                 val piece = position.board[square]
                                 val legalMoves = legalMovesByTarget[square].orEmpty()
+                                val isAnimatedTarget = animating && lastMove?.to == square
+                                val ghostDir = if (capturedUnit?.square == square) {
+                                    capturedGhostDirection(
+                                        capturedSquare = capturedUnit.square,
+                                        lastMove = lastMove,
+                                        boardFlipped = match.boardFlipped
+                                    )
+                                } else {
+                                    0f to 0f
+                                }
                                 MatchSquare(
                                     kingdom = if (piece?.side == Side.BLACK && blackArmy != null) blackArmy else kingdom,
                                     square = square,
@@ -864,21 +915,27 @@ internal fun MatchBoardGrid(
                                     isLegalCastling = legalMoves.any { it.isCastling },
                                     isLegalEnPassant = legalMoves.any { it.isEnPassant },
                                     isCheckSquare = checkSquare == square,
-                                    motion = moving?.takeIf { it.to == square },
+                                    motion = if (moving?.to == square) moving else null,
+                                    motionProgress = moveProgress,
+                                    attack = if (isAnimatedTarget) attackState else null,
+                                    capturedGhostPiece = if (capturedUnit?.square == square) capturedUnit.piece else null,
+                                    capturedGhostProgress = if (capturedUnit?.square == square) ghostProgress else null,
+                                    capturedGhostDirX = ghostDir.first,
+                                    capturedGhostDirY = ghostDir.second,
                                     direction = if (match.boardFlipped) -1 else 1,
-                                    frame = if (moving?.to == square) step else 0,
+                                    frame = if (moving?.to == square) marchFrame else 0,
                                     moveCount = match.moveHistory.size,
                                     onClick = {
-                                        if (isBoardMoveAnimationPending(step, lastMove, reduce)) {
+                                        if (isBoardMoveAnimationPending(step, lastMove, reduce, attackMove)) {
                                             // Asienta la pieza en su casilla real y consume el toque
                                             // para no seleccionar una casilla equivocada a mitad de vuelo.
-                                            step = BOARD_MOVE_ANIMATION_STEPS
+                                            step = totalSteps
                                         } else {
                                             onSquareClick(square)
                                         }
                                     },
                                     modifier = Modifier
-                                        .zIndex(if (moving?.to == square) 1f else 0f)
+                                        .zIndex(if (isAnimatedTarget) 1f else 0f)
                                         .weight(1f)
                                         .fillMaxHeight()
                                 )
@@ -928,6 +985,12 @@ private fun MatchSquare(
     isLegalEnPassant: Boolean,
     isCheckSquare: Boolean,
     motion: Move?,
+    motionProgress: Float,
+    attack: UnitAttackState?,
+    capturedGhostPiece: ChessPiece?,
+    capturedGhostProgress: Float?,
+    capturedGhostDirX: Float,
+    capturedGhostDirY: Float,
     direction: Int,
     frame: Int,
     moveCount: Int,
@@ -1067,6 +1130,34 @@ private fun MatchSquare(
             )
         }
 
+        if (capturedGhostPiece != null && capturedGhostProgress != null) {
+            val ghostSpec = remember(kingdom, capturedGhostPiece) {
+                spriteSpecForPiece(kingdom, capturedGhostPiece)
+            }
+            val ghostT = (capturedGhostProgress - 0.15f).coerceIn(0f, 1f)
+            val ghostAlpha = (1f - ghostT).coerceIn(0f, 1f)
+            val ghostSpecAlpha = ghostAlpha * ghostAlpha
+            val ghostScale = (1f - ghostT * 0.24f).coerceAtLeast(0.5f)
+            if (ghostSpecAlpha > 0.01f) {
+                UnitRenderer(
+                    spec = ghostSpec,
+                    soldierId = capturedGhostPiece.id.value,
+                    side = capturedGhostPiece.side,
+                    selected = false,
+                    showBadge = false,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = ghostSpecAlpha
+                            translationX = capturedGhostDirX * size.width * 0.34f * ghostT
+                            translationY = capturedGhostDirY * size.height * 0.28f * ghostT
+                            rotationZ = (capturedGhostDirX * 16f + capturedGhostDirY * 8f) * ghostT
+                            scaleX = ghostScale
+                            scaleY = ghostScale
+                        }
+                )
+            }
+        }
         if (piece != null) {
             val spec = remember(kingdom, piece) { spriteSpecForPiece(kingdom, piece) }
             val unitMotion = motion?.let {
@@ -1076,7 +1167,7 @@ private fun MatchSquare(
                     fromRank = it.from.rank,
                     toRank = it.to.rank,
                     direction = direction,
-                    progress = frame / BOARD_MOVE_ANIMATION_STEPS.toFloat(),
+                    progress = motionProgress,
                     isKnight = piece.kind == PieceKind.KNIGHT,
                     isRook = piece.kind == PieceKind.ROOK,
                     isPromotion = it.promotion != null
@@ -1089,6 +1180,7 @@ private fun MatchSquare(
                 selected = selected,
                 frame = frame,
                 motion = unitMotion,
+                attack = attack,
                 modifier = Modifier.fillMaxSize()
             )
         }

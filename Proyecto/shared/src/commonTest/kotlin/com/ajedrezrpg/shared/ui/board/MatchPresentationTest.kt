@@ -14,6 +14,7 @@ import com.ajedrezrpg.shared.domain.chess.GameOutcome
 import com.ajedrezrpg.shared.domain.chess.MatchEngine
 import com.ajedrezrpg.shared.domain.chess.MatchFactory
 import com.ajedrezrpg.shared.domain.chess.MatchScenario
+import com.ajedrezrpg.shared.domain.chess.MatchState
 import com.ajedrezrpg.shared.domain.chess.Move
 import com.ajedrezrpg.shared.domain.chess.PieceId
 import com.ajedrezrpg.shared.domain.chess.PieceKind
@@ -23,6 +24,8 @@ import com.ajedrezrpg.shared.domain.chess.VariantVictoryReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MatchPresentationTest {
@@ -221,6 +224,40 @@ class MatchPresentationTest {
         assertFalse(isBoardMoveAnimationPending(step = 6, lastMove = move, reducedMotion = false))
         assertFalse(isBoardMoveAnimationPending(step = 3, lastMove = move, reducedMotion = true))
         assertFalse(isBoardMoveAnimationPending(step = 3, lastMove = null, reducedMotion = false))
+    }
+
+    @Test
+    fun animacionDeAtaqueOcurreTrasElDesplazamientoYReconstruyeLaCapturaAlPaso() {
+        val move = Move(Square.fromAlgebraic("d1"), Square.fromAlgebraic("d8"))
+        assertFalse(isBoardMoveAnimationPending(step = 6, lastMove = move, reducedMotion = false, attack = false))
+        assertTrue(isBoardMoveAnimationPending(step = 6, lastMove = move, reducedMotion = false, attack = true))
+        assertTrue(isBoardMoveAnimationPending(step = 11, lastMove = move, reducedMotion = false, attack = true))
+        assertFalse(isBoardMoveAnimationPending(step = 12, lastMove = move, reducedMotion = false, attack = true))
+        assertEquals(1f, boardMoveAnimationProgress(5))
+        assertNull(boardAttackAnimationProgress(5, attack = true))
+        assertEquals(0f, boardAttackAnimationProgress(6, attack = true))
+        assertEquals(1f, boardAttackAnimationProgress(11, attack = true))
+        assertNull(boardAttackAnimationProgress(6, attack = false))
+        assertEquals(0f to -1f, attackLungeDirection(move, null, isCapture = true, boardFlipped = false))
+        assertEquals(0f to 1f, attackLungeDirection(move, null, isCapture = true, boardFlipped = true))
+
+        val enPassant = MatchState(
+            matchId = "ep_anim",
+            scenario = MatchScenario.CLASSIC_LOCAL,
+            variant = com.ajedrezrpg.shared.domain.chess.GameVariant.CLASSIC,
+            initialFen = "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+            initialWhiteIdsBySquare = mapOf("e1" to "king_e1", "e5" to "pawn_e5"),
+            initialBlackIdsBySquare = mapOf("e8" to "enemy_king_e8", "d5" to "enemy_pawn_d5")
+        )
+        val after = MatchEngine.applyMove(
+            enPassant,
+            Move(Square.fromAlgebraic("e5"), Square.fromAlgebraic("d6"))
+        )
+        val captured = capturedUnitForLastMove(after)
+        assertNotNull(captured)
+        assertEquals(Square.fromAlgebraic("d5"), captured.square)
+        assertEquals(Side.BLACK, captured.piece.side)
+        assertEquals(PieceKind.PAWN, captured.piece.kind)
     }
 
     @Test

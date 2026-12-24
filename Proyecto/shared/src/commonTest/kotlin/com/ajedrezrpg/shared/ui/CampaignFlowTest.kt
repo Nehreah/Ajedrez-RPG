@@ -10,6 +10,7 @@ import com.ajedrezrpg.shared.domain.campaign.CampaignAiRequest
 import com.ajedrezrpg.shared.domain.campaign.CampaignAiResult
 import com.ajedrezrpg.shared.domain.campaign.CampaignBattleResolution
 import com.ajedrezrpg.shared.domain.campaign.CampaignChapter
+import com.ajedrezrpg.shared.ui.campaign.shouldAutoAdvanceCampaign
 import com.ajedrezrpg.shared.domain.campaign.CampaignEngine
 import com.ajedrezrpg.shared.domain.campaign.CampaignRoster
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
@@ -136,7 +137,16 @@ class CampaignFlowTest {
         try {
             val reopened = newHolder(kingdomRepo, campaignRepo, secondScope)
             reopened.initialize()
+            assertIs<AppRoute.Army>(reopened.state.value.route)
+            assertIs<PendingResume.Campaign>(reopened.state.value.pendingResume)
+            assertFalse(reopened.state.value.campaignAiThinking)
+            assertEquals(1, reopened.state.value.campaign?.activeBattle?.moveHistory?.size)
+            assertEquals(1, campaignRepo.loadCampaign()?.activeBattle?.moveHistory?.size)
+            assertEquals(Side.BLACK, reopened.state.value.campaignPosition?.sideToMove)
+
+            reopened.confirmPendingResume()
             assertIs<AppRoute.CampaignBoard>(reopened.state.value.route)
+            assertNull(reopened.state.value.pendingResume)
             assertEquals(listOf(AppRoute.Army, AppRoute.CampaignOverview), reopened.state.value.backStack)
             val resumed = reopened.state.value.campaign
             assertNotNull(resumed)
@@ -236,6 +246,9 @@ class CampaignFlowTest {
         try {
             val holder = newHolder(kingdomRepo, campaignRepo, scope)
             holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Campaign>(holder.state.value.pendingResume)
+            holder.confirmPendingResume()
             assertIs<AppRoute.CampaignBoard>(holder.state.value.route)
 
             holder.playCampaignMove(Move(Square.fromAlgebraic("d1"), Square.fromAlgebraic("d8")))
@@ -293,6 +306,9 @@ class CampaignFlowTest {
         try {
             val holder = newHolder(kingdomRepo, repeatRepo, repeatScope)
             holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Campaign>(holder.state.value.pendingResume)
+            holder.confirmPendingResume()
             assertIs<AppRoute.CampaignBoard>(holder.state.value.route)
             holder.retryCampaignChapter()
             val retried = holder.state.value.campaign
@@ -309,10 +325,52 @@ class CampaignFlowTest {
         }
     }
 
+    @Test
+    fun elegirNoConservaExpedicionYSePuedeContinuarDesdeCampana() = runBlocking {
+        val campaign = CampaignEngine.startCampaign(kingdom, "no_continue_campaign").copy(revision = 2L)
+        val campaignRepo = InMemoryCampaignRepository(campaign)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val holder = newHolder(InMemoryKingdomRepository(kingdom), campaignRepo, scope, evaluateAi = null)
+            holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Campaign>(holder.state.value.pendingResume)
+            assertFalse(holder.state.value.campaignAiThinking)
+
+            holder.dismissPendingResume()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertNull(holder.state.value.pendingResume)
+            assertEquals(campaign, holder.state.value.campaign)
+            assertEquals(campaign, campaignRepo.loadCampaign())
+
+            holder.openCampaignOverview()
+            assertIs<AppRoute.CampaignOverview>(holder.state.value.route)
+            holder.continueCampaign()
+            assertIs<AppRoute.CampaignBoard>(holder.state.value.route)
+            assertEquals(listOf(AppRoute.Army, AppRoute.CampaignOverview), holder.state.value.backStack)
+            assertEquals(campaign, holder.state.value.campaign)
+            assertEquals(campaign, campaignRepo.loadCampaign())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun victoriaDeCapituloConSiguienteNivelSeAvanzaAutomaticamente() {
+        assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_I))
+        assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_II))
+        assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_III))
+        assertFalse(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_IV))
+        assertFalse(shouldAutoAdvanceCampaign(CampaignBattleResolution.EXPEDITION_COMPLETED, CampaignChapter.CHAPTER_IV))
+        assertFalse(shouldAutoAdvanceCampaign(CampaignBattleResolution.REPEAT_CHAPTER, CampaignChapter.CHAPTER_I))
+        assertFalse(shouldAutoAdvanceCampaign(null, CampaignChapter.CHAPTER_I))
+    }
+
     private fun newHolder(
         kingdomRepo: InMemoryKingdomRepository,
         campaignRepo: InMemoryCampaignRepository,
-        scope: CoroutineScope
+        scope: CoroutineScope,
+        evaluateAi: (suspend (CampaignAiRequest) -> CampaignAiResult?)? = { request -> immediateAi(request) }
     ) = AppStateHolder(
         kingdomRepository = kingdomRepo,
         preferencesRepository = InMemoryPreferencesRepository(),
@@ -320,7 +378,7 @@ class CampaignFlowTest {
         clockMs = { 10L },
         matchRepository = InMemoryMatchRepository(),
         campaignRepository = campaignRepo,
-        evaluateCampaignAi = { request -> immediateAi(request) }
+        evaluateCampaignAi = evaluateAi ?: { error("No debe lanzarse la IA al abrir ni al elegir No.") }
     )
 
     private fun immediateAi(request: CampaignAiRequest): CampaignAiResult? {

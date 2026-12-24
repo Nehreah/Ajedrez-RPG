@@ -30,6 +30,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MatchFlowTest {
@@ -132,7 +133,16 @@ class MatchFlowTest {
             )
             reopened.initialize()
 
+            assertIs<AppRoute.Army>(reopened.state.value.route)
+            assertIs<PendingResume.Match>(reopened.state.value.pendingResume)
+            assertFalse(reopened.state.value.aiThinking)
+            assertEquals(1, reopened.state.value.activeMatch?.moveHistory?.size)
+            assertEquals(1, matchRepo.loadActiveMatch()?.moveHistory?.size)
+            assertEquals(Side.BLACK, reopened.state.value.matchPosition?.sideToMove)
+
+            reopened.confirmPendingResume()
             assertIs<AppRoute.MatchBoard>(reopened.state.value.route)
+            assertNull(reopened.state.value.pendingResume)
             assertEquals(listOf(AppRoute.Army, AppRoute.MatchSetup), reopened.state.value.backStack)
             val resumed = reopened.state.value.activeMatch
             assertNotNull(resumed)
@@ -222,6 +232,9 @@ class MatchFlowTest {
                 evaluateAi = { request -> SimpleChessAi.chooseMove(request) }
             )
             holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Match>(holder.state.value.pendingResume)
+            holder.confirmPendingResume()
             assertIs<AppRoute.MatchBoard>(holder.state.value.route)
 
             holder.playPlayerMove(
@@ -369,6 +382,9 @@ class MatchFlowTest {
                 evaluateAi = { request -> SimpleChessAi.chooseMove(request) }
             )
             holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Match>(holder.state.value.pendingResume)
+            holder.confirmPendingResume()
             assertIs<AppRoute.MatchBoard>(holder.state.value.route)
 
             holder.claimDraw(DrawClaim.FIFTY_MOVE_RULE)
@@ -384,6 +400,51 @@ class MatchFlowTest {
             assertEquals(0, holder.state.value.activeMatch?.moveHistory?.size)
             holder.claimDraw(DrawClaim.FIFTY_MOVE_RULE)
             assertEquals(1L, holder.state.value.activeMatch?.revision)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun elegirNoConservaPartidaGuardadaYPermiteContinuarDesdeJugarPartida() = runBlocking {
+        val kingdomRepo = InMemoryKingdomRepository(createKingdom())
+        val matchRepo = InMemoryMatchRepository()
+        val saved = MatchState(
+            matchId = "no_continue_match",
+            scenario = MatchScenario.CLASSIC_LOCAL,
+            variant = GameVariant.CLASSIC,
+            initialFen = "7k/8/8/8/8/8/4P3/4K3 w - - 0 1",
+            initialWhiteIdsBySquare = mapOf("e1" to "king_e1", "e2" to "pawn_e2"),
+            initialBlackIdsBySquare = mapOf("h8" to "enemy_king_h8")
+        )
+        matchRepo.saveActiveMatch(saved)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val holder = AppStateHolder(
+                kingdomRepository = kingdomRepo,
+                preferencesRepository = InMemoryPreferencesRepository(),
+                scope = scope,
+                clockMs = { 10L },
+                matchRepository = matchRepo,
+                evaluateAi = { error("No debe lanzarse la IA al abrir ni al elegir No.") }
+            )
+            holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Match>(holder.state.value.pendingResume)
+
+            holder.dismissPendingResume()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertNull(holder.state.value.pendingResume)
+            assertEquals(saved, holder.state.value.activeMatch)
+            assertEquals(saved, matchRepo.loadActiveMatch())
+
+            holder.openMatchSetup()
+            assertIs<AppRoute.MatchSetup>(holder.state.value.route)
+            holder.openActiveMatch()
+            assertIs<AppRoute.MatchBoard>(holder.state.value.route)
+            assertEquals(listOf(AppRoute.Army, AppRoute.MatchSetup), holder.state.value.backStack)
+            assertEquals(saved, holder.state.value.activeMatch)
+            assertEquals(saved, matchRepo.loadActiveMatch())
         } finally {
             scope.cancel()
         }

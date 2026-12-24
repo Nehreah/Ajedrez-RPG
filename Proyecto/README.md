@@ -8,9 +8,11 @@ Proyecto Android primero con Kotlin Multiplatform y Compose Multiplatform. El pl
 
 ## Estado actual (Fases 0–9 + lote 2.5D verificados en PC · Fase 10 desactivada)
 
-- **`:shared:jvmTest`**: **119/119 pruebas correctas**.
-- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.3-2.5d-preview`, `versionCode 10`, 21 623 428 bytes) y esquema Room `5.json` exportado.
+- **`:shared:jvmTest`**: **123/123 pruebas correctas**.
+- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.4-2.5d-preview`, `versionCode 11`, 21 639 812 bytes) y esquema Room `5.json` exportado.
 - **`:androidApp:lintDebug`**: 0 errores, 21 avisos (versiones disponibles e iconos de lanzador).
+- **Inicio y continuidad 0.8.4**: al reabrir la app se aterriza en `Army` y se muestra “Continuar partida: Sí o no”; Sí restaura tablero/capítulo con su IA y No conserva el guardado para continuarlo desde Jugar partida o Campaña. En campaña, superar un capítulo con siguiente nivel avanza automáticamente.
+- **Animaciones 0.8.4**: movimiento y ataque diferenciados por tipo de ficha (peón, caballo, alfil, torre, dama y rey) con elevación, polvo, embestida, estela, chispas/aro y pieza capturada reconstruida (incluida captura al paso), desactivables con `LocalReducedMotion`; los toques durante la animación la asientan sin evaluar una casilla equivocada.
 - **Entrenamiento 0.8.3**: 11 lecciones progresivas con idea clave, pista, explicación y auto-avance; tablero de entrenamiento con sprites 2.5D; `BarracksScreen` muestra la ruta y la siguiente lección recomendada. Toques durante la animación de jugada asientan la pieza sin evaluar una casilla desincronizada. Arte con contorno/bisel direccional, oclusión ambiental y sombra de contacto reforzada.
 - **Pruebas Python/Node offline**: `tools/dungeon_storage_smoke.py`, `tools/art_check.py`, `tools/duel_wire_smoke.py`, `tools/gallery_smoke.cjs`, `art-source/export-tools/audit_assets.py` y `art-source/export-tools/build_pixel_art.py` correctas.
 - **Lote 2.5D sin Blender**: 48 sprites de 64 × 64, atlas `line_units.png` (512 × 512) y `march_units.png` (896 × 2560), paletas por orden, catálogo `files/catalog.json`, `UnitRenderer` con sombra/peana/elevación, animaciones con movimiento reducido y respaldo en `SpriteCatalog`. Detalle en [`docs/FASE_2_5D.md`](docs/FASE_2_5D.md).

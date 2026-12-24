@@ -260,6 +260,9 @@ class ProgressionFlowTest {
                 }
             )
             holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Match>(holder.state.value.pendingResume)
+            holder.confirmPendingResume()
             assertIs<AppRoute.MatchBoard>(holder.state.value.route)
             val resourcesBefore = holder.state.value.progression!!.resources
             assertEquals(0, resourcesBefore.total)

@@ -194,7 +194,7 @@
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="downloads/ajedrez-rpg-debug.apk" download>
-          Descargar APK de prueba (0.8.3-2.5d-preview)
+          Descargar APK de prueba (0.8.4-2.5d-preview)
         </a>
         <a class="btn btn-secondary" href="https://github.com/Nehreah/Ajedrez-RPG">
           Ver código en GitHub
@@ -205,7 +205,7 @@
       </div>
       <p class="meta">
         Archivo de prueba (debug, ~20 MB, sin firma de publicación). Más adelante se publicará la versión firmada.<br>
-        SHA-256: <code>0758fed0081580702eaeb5c27b16e9f2c90cc96d2c70fb7687e650a0b1911a63</code>
+        SHA-256: <code>023e134779ac8e3970d32455baa955393af747134295e0d014fbf5ae638c6f4e</code>
       </p>
     </header>
 
@@ -222,7 +222,7 @@
         </div>
         <div class="card">
           <h3>La caída de Eryndor</h3>
-          <p>Campaña de cuatro capítulos con guardados por jugada, bajas persistentes dentro de la expedición, prisioneros y dos niveles de dificultad táctica en la IA.</p>
+          <p>Campaña de cuatro capítulos con guardados por jugada, bajas persistentes dentro de la expedición, prisioneros, dos niveles de dificultad táctica en la IA y avance automático al siguiente capítulo al vencer.</p>
         </div>
         <div class="card">
           <h3>Cuartel y memoria</h3>
@@ -241,12 +241,16 @@
           <p>Tablero reversible, selección por coordenadas, indicadores por color y forma, tema claro/oscuro, alto contraste, movimiento reducido y vista lateral desde <code>720 dp</code>.</p>
         </div>
         <div class="card">
+          <h3>Continuar partida al abrir</h3>
+          <p>La app abre en Ejército y pregunta “Continuar partida: Sí o no”. Elegir No no borra la partida ni la expedición: siguen disponibles en Jugar partida y Campaña.</p>
+        </div>
+        <div class="card">
           <h3>Audio local y copias</h3>
           <p>Volúmenes independientes para efectos y música con pausa automática en segundo plano, más exportación e importación validada de copias mediante el selector de Android (SAF).</p>
         </div>
         <div class="card">
           <h3>Arte 2.5D sin motor 3D</h3>
-          <p>Sprites pixel art de 64 × 64 con luz direccional, sombra proyectada, peana con relieve, paletas por orden y animaciones de marcha, selección y captura que respetan el modo de movimiento reducido.</p>
+          <p>Sprites pixel art de 64 × 64 con luz direccional, sombra proyectada, peana con relieve, paletas por orden y animaciones de movimiento/ataque propias de cada pieza (con pieza capturada y destellos de captura/jaque) que respetan el modo de movimiento reducido.</p>
         </div>
       </div>
     </section>
@@ -304,7 +308,7 @@
     <section>
       <h2>Estado del proyecto</h2>
       <ul>
-        <li><strong>Fases 0 a 9 + lote 2.5D (código):</strong> implementadas y verificadas en PC con <code>116/116</code> pruebas JVM, compilación debug correcta y <code>lintDebug</code> con 0 errores (21 avisos de versiones disponibles e iconos de lanzador).</li>
+        <li><strong>Fases 0 a 9 + lote 2.5D (código):</strong> implementadas y verificadas en PC con <code>123/123</code> pruebas JVM, compilación debug correcta y <code>lintDebug</code> con 0 errores (21 avisos de versiones disponibles e iconos de lanzador).</li>
         <li><strong>Pruebas pendientes en hardware real:</strong> migración Room <code>4 → 5</code> sobre datos existentes, exportación/importación SAF, duelo cercano en dos teléfonos, accesibilidad en <code>360/412/800 dp</code> y mediciones de rendimiento.</li>
         <li><strong>Fase 10:</strong> <strong>desactivada</strong> (<code>FeatureFlags.PHASE_10_ENABLED = false</code>) hasta reactivación manual por el usuario.</li>
       </ul>

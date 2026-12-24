@@ -23,12 +23,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.army.SoldierSpriteSpec
 import com.ajedrezrpg.shared.domain.chess.Side
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Paleta visual de la peana, el brillo de selección y el remate de orden.
@@ -102,8 +107,53 @@ data class UnitMotionState(
 )
 
 /**
+ * Fase de ataque de una unidad expresada en fracciones de casilla: [dirX]/[dirY]
+ * apuntan hacia el objetivo en pantalla y [progress] va de 0 a 1.
+ */
+data class UnitAttackState(
+    val dirX: Float,
+    val dirY: Float,
+    val progress: Float
+)
+
+private data class UnitAttackProfile(
+    val lunge: Float,
+    val lift: Float,
+    val rays: Int,
+    val ring: Boolean
+)
+
+private fun attackProfileFor(soldierClass: SoldierClass): UnitAttackProfile = when (soldierClass) {
+    SoldierClass.PAWN -> UnitAttackProfile(lunge = 0.12f, lift = 0.02f, rays = 4, ring = false)
+    SoldierClass.KNIGHT -> UnitAttackProfile(lunge = 0.24f, lift = 0.12f, rays = 6, ring = true)
+    SoldierClass.BISHOP -> UnitAttackProfile(lunge = 0.18f, lift = 0.04f, rays = 4, ring = false)
+    SoldierClass.ROOK -> UnitAttackProfile(lunge = 0.15f, lift = 0.02f, rays = 8, ring = true)
+    SoldierClass.QUEEN -> UnitAttackProfile(lunge = 0.21f, lift = 0.06f, rays = 8, ring = true)
+    SoldierClass.KING -> UnitAttackProfile(lunge = 0.14f, lift = 0.04f, rays = 6, ring = true)
+}
+
+private fun movementLiftFor(soldierClass: SoldierClass): Float = when (soldierClass) {
+    SoldierClass.PAWN -> 0.085f
+    SoldierClass.KNIGHT -> 0.30f
+    SoldierClass.BISHOP -> 0.07f
+    SoldierClass.ROOK -> 0.035f
+    SoldierClass.QUEEN -> 0.10f
+    SoldierClass.KING -> 0.075f
+}
+
+private fun movementDustFor(soldierClass: SoldierClass): Float = when (soldierClass) {
+    SoldierClass.PAWN -> 0.35f
+    SoldierClass.KNIGHT -> 0.55f
+    SoldierClass.BISHOP -> 0.20f
+    SoldierClass.ROOK -> 0.80f
+    SoldierClass.QUEEN -> 0.45f
+    SoldierClass.KING -> 0.60f
+}
+
+/**
  * Contrato visual 2.5D de una unidad: sombra proyectada, peana con relieve por
  * orden, sprite pixel art nítido y capa de figura con elevación/animación.
+ * [motion] desplaza la pieza entre casillas y [attack] ejecuta su estocada/impacto.
  */
 @Composable
 fun UnitRenderer(
@@ -114,22 +164,39 @@ fun UnitRenderer(
     modifier: Modifier = Modifier,
     frame: Int = 0,
     motion: UnitMotionState? = null,
+    attack: UnitAttackState? = null,
     showBadge: Boolean = true
 ) {
     val reducedMotion = LocalReducedMotion.current
     val palette = UnitPalettes.forOrder(spec.order)
     val t = if (motion != null) motion.progress.coerceIn(0f, 1f) else 1f
     val hop = if (motion != null) 4f * t * (1f - t) else 0f
+    val attackProgress = attack?.progress?.coerceIn(0f, 1f) ?: 0f
+    val attackEnergy = if (attack != null) {
+        sin(PI * attackProgress).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val attackProfile = attackProfileFor(spec.soldierClass)
+    val motionLift = if (motion != null) hop * movementLiftFor(spec.soldierClass) else 0f
+    val attackLift = attackEnergy * attackProfile.lift
     val liftFactor = when {
-        motion != null -> hop * (if (motion.isKnight) 0.30f else 0.06f)
+        motion != null || attack != null -> motionLift + attackLift
         selected && !reducedMotion -> 0.03f
         else -> 0f
     }
-    val easing = if (motion?.isRook == true) 1f - t * t else 1f - t
-    val baseCxFraction = 0.5f + if (motion != null) {
+    val smoothing = t * t * (3f - 2f * t)
+    val easing = when {
+        motion == null -> 0f
+        motion.isRook || spec.soldierClass == SoldierClass.ROOK -> 1f - t * t
+        else -> 1f - smoothing
+    }
+    val lungeX = if (attack != null) attack.dirX * attackProfile.lunge * attackEnergy else 0f
+    val lungeY = if (attack != null) attack.dirY * attackProfile.lunge * attackEnergy else 0f
+    val baseCxFraction = 0.5f + lungeX + if (motion != null) {
         motion.direction * (motion.fromFile - motion.toFile) * easing
     } else 0f
-    val baseCyFraction = 0.88f + if (motion != null) {
+    val baseCyFraction = 0.88f + lungeY + if (motion != null) {
         motion.direction * (motion.toRank - motion.fromRank) * easing
     } else 0f
 
@@ -160,6 +227,29 @@ fun UnitRenderer(
                 topLeft = Offset(baseCx - shadowW * 0.38f + w * 0.02f, baseCy - shadowH * 0.28f + h * 0.02f),
                 size = Size(shadowW * 0.76f, shadowH * 0.58f)
             )
+
+            // Polvo de desplazamiento que queda atrás según el peso de la pieza.
+            if (motion != null) {
+                val dust = sin(PI * t).toFloat().coerceIn(0f, 1f) * movementDustFor(spec.soldierClass)
+                if (dust > 0.01f) {
+                    val travelX = motion.direction * (motion.fromFile - motion.toFile)
+                    val travelY = motion.direction * (motion.toRank - motion.fromRank)
+                    val norm = kotlin.math.max(kotlin.math.abs(travelX), kotlin.math.abs(travelY)).coerceAtLeast(1)
+                    val puffX = baseCx - w * 0.18f * travelX / norm
+                    val puffY = baseCy + h * 0.05f * -travelY / norm
+                    val radius = w * (0.055f + 0.05f * t)
+                    drawCircle(
+                        color = palette.rim.copy(alpha = 0.20f * dust),
+                        radius = radius,
+                        center = Offset(puffX - w * 0.06f, puffY + h * 0.02f)
+                    )
+                    drawCircle(
+                        color = palette.glow.copy(alpha = 0.16f * dust),
+                        radius = radius * 0.7f,
+                        center = Offset(puffX + w * 0.07f, puffY - h * 0.01f)
+                    )
+                }
+            }
 
             val pedW = w * 0.54f
             val pedH = h * 0.15f
@@ -204,6 +294,17 @@ fun UnitRenderer(
                 topLeft = Offset(baseCx - pedW * 0.33f, pedY + pedH * 0.16f),
                 size = Size(pedW * 0.17f, pedH * 0.11f)
             )
+
+            // Onda de impacto en el suelo durante la estocada.
+            if (attack != null && attackProfile.ring && attackEnergy > 0.01f) {
+                val ringRadius = w * (0.22f + 0.20f * attackProgress)
+                drawOval(
+                    color = palette.glow.copy(alpha = 0.42f * attackEnergy),
+                    topLeft = Offset(baseCx - ringRadius, baseCy - ringRadius * 0.32f),
+                    size = Size(ringRadius * 2f, ringRadius * 0.64f),
+                    style = Stroke(width = 1.8.dp.toPx())
+                )
+            }
         }
 
         if (selected && !reducedMotion) {
@@ -220,17 +321,26 @@ fun UnitRenderer(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    if (motion != null) {
-                        translationX = motion.direction * (motion.fromFile - motion.toFile) * size.width * easing
-                        translationY = motion.direction * (motion.toRank - motion.fromRank) * size.height * easing -
-                            size.height * liftFactor
-                        if (motion.isPromotion) {
-                            scaleX = 1f + 0.10f * hop
-                            scaleY = scaleX
-                        }
+                    val motionX = if (motion != null) {
+                        motion.direction * (motion.fromFile - motion.toFile) * size.width * easing
+                    } else 0f
+                    val motionY = if (motion != null) {
+                        motion.direction * (motion.toRank - motion.fromRank) * size.height * easing
+                    } else 0f
+                    translationX = motionX + lungeX * size.width
+                    translationY = motionY + lungeY * size.height - size.height * liftFactor
+                    if (motion != null && motion.isPromotion) {
+                        scaleX = 1f + 0.10f * hop
+                        scaleY = scaleX
+                    } else if (motion != null) {
+                        val stretch = hop * if (spec.soldierClass == SoldierClass.KNIGHT) 0.10f else 0.045f
+                        scaleX = 1f - stretch * 0.35f
+                        scaleY = 1f + stretch
+                    } else if (attack != null) {
+                        val thrust = attackEnergy * if (spec.soldierClass == SoldierClass.ROOK) 0.08f else 0.045f
+                        scaleX = 1f + thrust
+                        scaleY = 1f + thrust * 0.45f
                     } else {
-                        translationX = 0f
-                        translationY = -size.height * liftFactor
                         scaleX = if (selected && !reducedMotion) 1.03f else 1f
                         scaleY = scaleX
                     }
@@ -254,6 +364,77 @@ fun UnitRenderer(
                         .background(if (side == Side.WHITE) Color(0xFFFFF5DC) else Color(0xFF141123))
                         .border(1.dp, if (side == Side.WHITE) Color.Black else Color.White, token)
                 )
+            }
+        }
+
+        // Estela y chispas de ataque por encima de la figura, con acento según clase.
+        if (attack != null && attackEnergy > 0.01f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val shortest = minOf(w, h)
+                val cx = w * baseCxFraction
+                val cy = h * baseCyFraction - h * 0.18f
+                val dirX = attack.dirX
+                val dirY = attack.dirY
+                val perpX = -dirY
+                val perpY = dirX
+                val accent = when (spec.soldierClass) {
+                    SoldierClass.KNIGHT -> palette.rim
+                    SoldierClass.ROOK -> palette.glow
+                    SoldierClass.KING -> MedievalColors.Gold
+                    else -> palette.glow
+                }
+                val trailStart = Offset(cx - dirX * w * 0.24f, cy - dirY * h * 0.24f)
+                val trailEnd = Offset(cx + dirX * w * 0.16f, cy + dirY * h * 0.16f)
+                drawLine(
+                    color = accent.copy(alpha = 0.50f * attackEnergy),
+                    start = trailStart,
+                    end = trailEnd,
+                    strokeWidth = 3.dp.toPx() * (0.5f + attackEnergy),
+                    cap = StrokeCap.Round
+                )
+                val tipX = cx + dirX * w * 0.24f
+                val tipY = cy + dirY * h * 0.24f
+                val slashLen = shortest * (0.12f + 0.16f * attackProgress)
+                drawLine(
+                    color = Color.White.copy(alpha = 0.88f * attackEnergy),
+                    start = Offset(tipX - perpX * slashLen, tipY - perpY * slashLen),
+                    end = Offset(tipX + perpX * slashLen, tipY + perpY * slashLen),
+                    strokeWidth = 2.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = accent.copy(alpha = 0.75f * attackEnergy),
+                    start = Offset(tipX - dirX * slashLen * 0.7f - perpX * slashLen * 0.35f, tipY - dirY * slashLen * 0.7f - perpY * slashLen * 0.35f),
+                    end = Offset(tipX + dirX * slashLen * 0.7f + perpX * slashLen * 0.35f, tipY + dirY * slashLen * 0.7f + perpY * slashLen * 0.35f),
+                    strokeWidth = 1.6.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                if (attackProfile.rays > 0) {
+                    val rayInner = shortest * (0.07f + 0.08f * attackProgress)
+                    val rayOuter = shortest * (0.16f + 0.16f * attackProgress)
+                    for (i in 0 until attackProfile.rays) {
+                        val angle = 2.0 * PI * i / attackProfile.rays + attackProgress * 0.8
+                        val ux = cos(angle).toFloat()
+                        val uy = sin(angle).toFloat()
+                        drawLine(
+                            color = accent.copy(alpha = 0.62f * attackEnergy),
+                            start = Offset(tipX + ux * rayInner, tipY + uy * rayInner),
+                            end = Offset(tipX + ux * rayOuter, tipY + uy * rayOuter),
+                            strokeWidth = 1.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+                if (attackProfile.ring) {
+                    drawCircle(
+                        color = accent.copy(alpha = 0.55f * attackEnergy),
+                        radius = shortest * (0.10f + 0.22f * attackProgress),
+                        center = Offset(tipX, tipY),
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
+                }
             }
         }
     }

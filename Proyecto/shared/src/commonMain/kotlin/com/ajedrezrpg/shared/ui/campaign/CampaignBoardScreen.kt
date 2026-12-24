@@ -52,6 +52,7 @@ import com.ajedrezrpg.shared.design.ScreenTopBar
 import com.ajedrezrpg.shared.design.StatusPill
 import com.ajedrezrpg.shared.domain.army.KingdomProfile
 import com.ajedrezrpg.shared.domain.campaign.CampaignBattleResolution
+import com.ajedrezrpg.shared.domain.campaign.CampaignChapter
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
 import com.ajedrezrpg.shared.domain.chess.ChessRules
@@ -136,6 +137,14 @@ fun CampaignBoardScreen(
         coordinateFeedback = null
         tapFeedbackMessage = null
         tapFeedbackWarning = false
+    }
+
+    // Al ganar un capítulo con siguiente nivel se avanza solo tras mostrar la victoria.
+    LaunchedEffect(campaign.campaignId, campaign.chapter, campaign.resolution, campaign.revision) {
+        if (shouldAutoAdvanceCampaign(campaign.resolution, campaign.chapter)) {
+            kotlinx.coroutines.delay(CAMPAIGN_AUTO_ADVANCE_DELAY_MS)
+            onNextChapter()
+        }
     }
 
     val selectedSquare = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
@@ -840,7 +849,7 @@ private fun CampaignResolutionText(
             CampaignBattleResolution.CHAPTER_CLEARED -> {
                 headline = "Capítulo ${chapter.roman} superado"
                 detail = "La expedición avanza con ${campaign.roster.aliveCount} supervivientes y " +
-                    "${campaign.prisoners.size} prisioneros registrados. El siguiente capítulo se guarda al confirmarlo."
+                    "${campaign.prisoners.size} prisioneros registrados. El siguiente capítulo se iniciará automáticamente."
             }
             CampaignBattleResolution.REPEAT_CHAPTER -> {
                 headline = "Capítulo ${chapter.roman} sin resolver"
@@ -956,3 +965,15 @@ private fun BoardFooterAction(
         )
     }
 }
+
+
+private const val CAMPAIGN_AUTO_ADVANCE_DELAY_MS = 1500L
+
+/**
+ * Al superar un capítulo con siguiente nivel la campaña debe continuar sola hacia
+ * el siguiente capítulo; el cierre final o la repetición siguen requiriendo decisión.
+ */
+internal fun shouldAutoAdvanceCampaign(
+    resolution: CampaignBattleResolution?,
+    chapter: CampaignChapter
+): Boolean = resolution == CampaignBattleResolution.CHAPTER_CLEARED && chapter.next != null

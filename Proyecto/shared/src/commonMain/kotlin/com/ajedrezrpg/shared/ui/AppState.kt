@@ -76,6 +76,11 @@ sealed interface AppRoute {
     data class Training(val problemId: String) : AppRoute
 }
 
+sealed interface PendingResume {
+    data class Match(val matchId: String) : PendingResume
+    data class Campaign(val campaignId: String) : PendingResume
+}
+
 data class AppUiState(
     val isLoading: Boolean = true,
     val kingdom: KingdomProfile? = null,
@@ -84,6 +89,7 @@ data class AppUiState(
     val preferences: PreferencesState = PreferencesState(),
     val route: AppRoute = AppRoute.Foundation,
     val backStack: List<AppRoute> = emptyList(),
+    val pendingResume: PendingResume? = null,
     val selectedArmySoldierId: String = ArmyFactory.MARA_ID,
     val activeMatch: MatchState? = null,
     val matchPosition: Position? = null,
@@ -224,16 +230,12 @@ class AppStateHolder(
                         kingdom = kingdom,
                         draftKingdomName = kingdom?.name.orEmpty(),
                         draftOrder = kingdom?.order ?: SoldierOrder.ONICE,
-                        route = when {
-                            restoreCampaign -> AppRoute.CampaignBoard
-                            restoreMatch -> AppRoute.MatchBoard
-                            kingdom != null -> AppRoute.Army
-                            else -> AppRoute.Foundation
-                        },
-                        backStack = when {
-                            restoreCampaign -> listOf(AppRoute.Army, AppRoute.CampaignOverview)
-                            restoreMatch -> listOf(AppRoute.Army, AppRoute.MatchSetup)
-                            else -> emptyList()
+                        route = if (kingdom != null) AppRoute.Army else AppRoute.Foundation,
+                        backStack = emptyList(),
+                        pendingResume = when {
+                            restoreCampaign -> PendingResume.Campaign(campaign!!.campaignId)
+                            restoreMatch -> PendingResume.Match(match!!.matchId)
+                            else -> null
                         },
                         selectedArmySoldierId = kingdom
                             ?.soldierById(ArmyFactory.MARA_ID)?.id
@@ -252,11 +254,6 @@ class AppStateHolder(
                         errorMessage = null
                     )
                 }
-                if (restoreCampaign) {
-                    scheduleCampaignAiIfNeeded(campaign)
-                } else if (restoreMatch) {
-                    scheduleAiIfNeeded(match)
-                }
             }.onFailure { error ->
                 _state.update {
                     it.copy(
@@ -267,6 +264,80 @@ class AppStateHolder(
                 }
             }
         }
+    }
+
+    /**
+     * Confirma la continuación propuesta al abrir la app: entra al tablero guardado
+     * (partida o capítulo de campaña) y solo entonces arranca la respuesta rival.
+     */
+    fun confirmPendingResume() {
+        val current = _state.value
+        if (current.kingdom == null) return
+        when (val pending = current.pendingResume) {
+            is PendingResume.Match -> {
+                val match = current.activeMatch ?: return
+                if (match.matchId != pending.matchId) return
+                val position = runCatching { MatchEngine.position(match) }.getOrNull() ?: run {
+                    _state.update {
+                        it.copy(errorMessage = "La partida guardada no es válida.")
+                    }
+                    return
+                }
+                val outcome = MatchEngine.outcome(match, position)
+                _state.update {
+                    it.copy(
+                        route = AppRoute.MatchBoard,
+                        backStack = listOf(AppRoute.Army, AppRoute.MatchSetup),
+                        pendingResume = null,
+                        matchPosition = position,
+                        matchOutcome = outcome,
+                        aiThinking = false,
+                        statusMessage = null,
+                        errorMessage = null
+                    )
+                }
+                scheduleAiIfNeeded(match)
+            }
+            is PendingResume.Campaign -> {
+                val campaign = current.campaign ?: return
+                if (campaign.campaignId != pending.campaignId) return
+                if (campaign.activeBattle == null) {
+                    _state.update {
+                        it.copy(errorMessage = "La expedición guardada no tiene batalla activa.")
+                    }
+                    return
+                }
+                val position = runCatching { CampaignEngine.position(campaign) }.getOrNull() ?: run {
+                    _state.update {
+                        it.copy(errorMessage = "La batalla de campaña guardada no es válida.")
+                    }
+                    return
+                }
+                val outcome = CampaignEngine.outcome(campaign, position)
+                _state.update {
+                    it.copy(
+                        route = AppRoute.CampaignBoard,
+                        backStack = listOf(AppRoute.Army, AppRoute.CampaignOverview),
+                        pendingResume = null,
+                        campaignPosition = position,
+                        campaignOutcome = outcome,
+                        campaignAiThinking = false,
+                        statusMessage = null,
+                        errorMessage = null
+                    )
+                }
+                scheduleCampaignAiIfNeeded(campaign)
+            }
+            null -> Unit
+        }
+    }
+
+    /**
+     * Descarta la propuesta de continuar sin borrar la partida o expedición guardada.
+     * El jugador permanece en el ejército y puede retomarla desde Campaña o Jugar partida.
+     */
+    fun dismissPendingResume() {
+        _state.update { it.copy(pendingResume = null) }
     }
 
     private fun campaignIsValidForKingdom(campaign: CampaignState, kingdom: KingdomProfile?): Boolean {
@@ -529,6 +600,7 @@ class AppStateHolder(
             it.copy(
                 backStack = it.backStack + it.route,
                 route = AppRoute.MatchSetup,
+                pendingResume = null,
                 statusMessage = null,
                 errorMessage = null
             )
@@ -585,6 +657,7 @@ class AppStateHolder(
                             current.backStack + current.route
                         },
                         route = AppRoute.MatchBoard,
+                        pendingResume = null,
                         statusMessage = "Nueva partida: ${scenario.title}.",
                         errorMessage = null
                     )
@@ -606,6 +679,7 @@ class AppStateHolder(
             it.copy(
                 backStack = it.backStack + it.route,
                 route = AppRoute.MatchBoard,
+                pendingResume = null,
                 matchPosition = position,
                 matchOutcome = outcome,
                 aiThinking = false,
@@ -889,6 +963,7 @@ class AppStateHolder(
             it.copy(
                 backStack = it.backStack + it.route,
                 route = AppRoute.CampaignOverview,
+                pendingResume = null,
                 campaignAiThinking = false,
                 statusMessage = null,
                 errorMessage = null
@@ -955,6 +1030,7 @@ class AppStateHolder(
                             current.backStack + current.route
                         },
                         route = AppRoute.CampaignBoard,
+                        pendingResume = null,
                         statusMessage = "Nueva expedición: capítulo I · ${campaign.chapter.title}.",
                         errorMessage = null
                     )
@@ -980,6 +1056,7 @@ class AppStateHolder(
             it.copy(
                 backStack = it.backStack + it.route,
                 route = AppRoute.CampaignBoard,
+                pendingResume = null,
                 campaignPosition = position,
                 campaignOutcome = outcome,
                 campaignAiThinking = false,

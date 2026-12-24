@@ -50,18 +50,119 @@ fun displayedRankLabels(boardFlipped: Boolean): List<String> =
 const val BOARD_MAX_SIZE_DP = 560f
 const val BOARD_RANK_GUTTER_DP = 22f
 const val BOARD_MOVE_ANIMATION_STEPS = 6
+const val BOARD_ATTACK_ANIMATION_STEPS = 6
+const val BOARD_ANIMATION_TICK_MS = 32L
+
+/** Pasos totales de la animación: movimiento y, si ataca, fase de ataque. */
+fun boardMoveAnimationTotalSteps(attack: Boolean): Int =
+    BOARD_MOVE_ANIMATION_STEPS + if (attack) BOARD_ATTACK_ANIMATION_STEPS else 0
 
 /**
- * Mientras una pieza viaja entre casillas, el estado lógico ya está en el destino
- * pero el dibujo sigue interpolando desde el origen. Un toque en esa ventana debe
+ * Mientras una pieza viaja entre casillas o ejecuta su ataque, el estado lógico ya
+ * está en el destino pero el dibujo sigue interpolando. Un toque en esa ventana debe
  * asentar la animación en lugar de resolverlo contra una casilla que el jugador
  * todavía ve ocupada o vacía.
  */
 fun isBoardMoveAnimationPending(
     step: Int,
     lastMove: Move?,
-    reducedMotion: Boolean
-): Boolean = !reducedMotion && lastMove != null && step in 0 until BOARD_MOVE_ANIMATION_STEPS
+    reducedMotion: Boolean,
+    attack: Boolean = false
+): Boolean = !reducedMotion && lastMove != null &&
+    step in 0 until boardMoveAnimationTotalSteps(attack)
+
+/** Fotograma de marcha (1..5) durante el desplazamiento; 0 en reposo o al atacar. */
+fun boardMoveAnimationFrame(step: Int): Int =
+    if (step in 1 until BOARD_MOVE_ANIMATION_STEPS) step else 0
+
+/** Progreso 0..1 del desplazamiento entre casillas (alcanza 1 en el último paso visible). */
+fun boardMoveAnimationProgress(step: Int): Float =
+    step.coerceIn(0, BOARD_MOVE_ANIMATION_STEPS - 1).toFloat() /
+        (BOARD_MOVE_ANIMATION_STEPS - 1).toFloat()
+
+/**
+ * Progreso 0..1 de la fase de ataque tras llegar al destino. Devuelve null si no
+ * hay ataque o si la pieza aún se está desplazando.
+ */
+fun boardAttackAnimationProgress(step: Int, attack: Boolean): Float? {
+    if (!attack || step < BOARD_MOVE_ANIMATION_STEPS) return null
+    return (step - BOARD_MOVE_ANIMATION_STEPS)
+        .coerceIn(0, BOARD_ATTACK_ANIMATION_STEPS - 1)
+        .toFloat() / (BOARD_ATTACK_ANIMATION_STEPS - 1).toFloat()
+}
+
+/** Pieza capturada y casilla donde estaba antes de la última jugada. */
+data class CapturedUnit(
+    val square: Square,
+    val piece: ChessPiece
+)
+
+/**
+ * Dirección en pantalla (fracciones normalizadas) hacia la que se lanza la pieza
+ * al atacar: sigue el vector de captura o apunta al rey en jaque si no captura.
+ */
+fun attackLungeDirection(
+    lastMove: Move?,
+    checkSquare: Square?,
+    isCapture: Boolean,
+    boardFlipped: Boolean
+): Pair<Float, Float> {
+    if (lastMove == null) return 0f to 0f
+    val direction = if (boardFlipped) -1 else 1
+    val dx: Int
+    val dy: Int
+    if (!isCapture && checkSquare != null && checkSquare != lastMove.to) {
+        dx = direction * (checkSquare.file - lastMove.to.file)
+        dy = direction * (lastMove.to.rank - checkSquare.rank)
+    } else {
+        dx = direction * (lastMove.to.file - lastMove.from.file)
+        dy = direction * (lastMove.from.rank - lastMove.to.rank)
+    }
+    val norm = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy), 1)
+    return dx.toFloat() / norm to dy.toFloat() / norm
+}
+
+/** Dirección de retroceso de la pieza capturada durante la animación de captura. */
+fun capturedGhostDirection(
+    capturedSquare: Square?,
+    lastMove: Move?,
+    boardFlipped: Boolean
+): Pair<Float, Float> {
+    if (capturedSquare == null || lastMove == null) return 0f to 0f
+    val direction = if (boardFlipped) -1 else 1
+    val dx: Int
+    val dy: Int
+    if (capturedSquare != lastMove.to) {
+        dx = direction * (capturedSquare.file - lastMove.to.file)
+        dy = direction * (lastMove.to.rank - capturedSquare.rank)
+    } else {
+        dx = direction * (lastMove.to.file - lastMove.from.file)
+        dy = direction * (lastMove.from.rank - lastMove.to.rank)
+    }
+    val norm = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy), 1)
+    return dx.toFloat() / norm to dy.toFloat() / norm
+}
+
+/**
+ * Reconstruye la pieza capturada por la última jugada (incluida la captura al paso)
+ * para animar su retroceso y desaparición durante el ataque.
+ */
+fun capturedUnitForLastMove(match: MatchState): CapturedUnit? {
+    val recorded = match.moveHistory.lastOrNull() ?: return null
+    if (recorded.capturedPieceId == null) return null
+    val move = runCatching { recorded.toMove() }.getOrNull() ?: return null
+    val previous = match.copy(moveHistory = match.moveHistory.dropLast(1))
+    val previousPosition = runCatching { MatchFactory.reconstructPosition(previous) }.getOrNull() ?: return null
+    val moved = previousPosition.board[move.from]
+    val direct = previousPosition.board[move.to]
+    val square = when {
+        direct != null -> move.to
+        moved?.kind == PieceKind.PAWN && move.from.file != move.to.file ->
+            Square(move.to.file, move.from.rank)
+        else -> return null
+    }
+    return previousPosition.board[square]?.let { CapturedUnit(square, it) }
+}
 
 /**
  * Lado del tablero cuadrado a partir del ancho disponible. Deja sitio a las

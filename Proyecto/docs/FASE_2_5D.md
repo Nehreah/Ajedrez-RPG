@@ -72,10 +72,10 @@ Se mantiene **PNG** en este lote: el ahorro principal (≈1,55 MiB) proviene de 
 - `python3 tools/art_check.py`: **OK**, 48 recursos originales 32×32, 64 celdas únicas 64×64, 16 retratos, 4 panoramas y 112 secuencias de marcha (560 fotogramas 64×64).
 - `node tools/gallery_smoke.cjs`: **OK**, 128 selecciones y 640 poses; `GALERIA.html` actualizada a celdas de 64 px.
 - `python3 tools/dungeon_storage_smoke.py` y `python3 tools/duel_wire_smoke.py`: **OK**.
-- `./gradlew :shared:jvmTest`: **119/119 pruebas correctas** (se corrigió la expectativa del test del rey, se añadieron pruebas de respaldo del catálogo y del catálogo publicado, perft más profundos, validación estricta de FEN/UCI, captura al paso defensiva, avisos de tablero y flujo de tablas/jugada ilegal rival).
+- `./gradlew :shared:jvmTest`: **123/123 pruebas correctas** (se corrigió la expectativa del test del rey, se añadieron pruebas de respaldo del catálogo y del catálogo publicado, perft más profundos, validación estricta de FEN/UCI, captura al paso defensiva, avisos de tablero y flujo de tablas/jugada ilegal rival).
 - `./gradlew :androidApp:lintDebug`: **0 errores**, 21 avisos (versiones disponibles e iconos de lanzador).
-- `./gradlew :androidApp:assembleDebug`: **BUILD SUCCESSFUL**; APK debug `0.8.3-2.5d-preview` (`versionCode 10`), 21 623 428 bytes.
-- APK publicado en [`docs/downloads/ajedrez-rpg-debug.apk`](../../docs/downloads/ajedrez-rpg-debug.apk); SHA-256: `0758fed0081580702eaeb5c27b16e9f2c90cc96d2c70fb7687e650a0b1911a63`.
+- `./gradlew :androidApp:assembleDebug`: **BUILD SUCCESSFUL**; APK debug `0.8.4-2.5d-preview` (`versionCode 11`), 21 639 812 bytes.
+- APK publicado en [`docs/downloads/ajedrez-rpg-debug.apk`](../../docs/downloads/ajedrez-rpg-debug.apk); SHA-256: `023e134779ac8e3970d32455baa955393af747134295e0d014fbf5ae638c6f4e`.
 
 ## Actualización 0.8.2 · tablero intuitivo y reglas reforzadas
 
@@ -95,3 +95,12 @@ Se mantiene **PNG** en este lote: el ahorro principal (≈1,55 MiB) proviene de 
 - **Validación:** `:shared:jvmTest` **119/119** (nuevo `TrainingCatalogTest` y pruebas de animación), `:androidApp:assembleDebug` correcto (`0.8.3-2.5d-preview`, `versionCode 10`, 21 623 428 bytes) y `:androidApp:lintDebug` **0 errores** (21 avisos conocidos). Se eliminó un test de diagnóstico temporal `PerftDiagTest` ya cubierto por las suite de perft.
 
 Pendiente en dispositivo físico: revisar legibilidad en 360/412/800 dp con fuente al 200 %, TalkBack, movimiento reducido real y fluidez/consumo de la marcha y los destellos en un teléfono Android. No se modificó la lógica de juego durante este plan.
+
+
+## Actualización 0.8.4 · inicio con continuación, animaciones por pieza y avance de campaña
+
+- **Apertura en Ejército con “Continuar partida: Sí o no”:** `AppStateHolder.initialize()` ya no entra directamente al tablero ni agenda la IA. Si existe partida o expedición guardada, deja `route = Army` y expone `pendingResume` (`PendingResume.Match` / `PendingResume.Campaign`); la app muestra un `AlertDialog` con Sí/No. Sí llama a `confirmPendingResume()` y restaura `MatchBoard`/`CampaignBoard` con su `backStack` y respuesta rival; No llama a `dismissPendingResume()` y conserva intactos `activeMatch`, `campaign` y los repositorios. Desde `MatchSetupScreen` (“Continuar partida”) o `CampaignOverviewScreen` (“Continuar expedición”) se retoma sin perder datos; iniciar una nueva partida o expedición sobrescribe el guardado como antes.
+- **Avance automático de campaña:** al superar un capítulo con siguiente nivel (`CHAPTER_CLEARED` y `chapter.next != null`), `CampaignBoardScreen` muestra la victoria y llama automáticamente a `nextCampaignChapter()` mediante `shouldAutoAdvanceCampaign`; el capítulo final (`EXPEDITION_COMPLETED`) y las repeticiones (`REPEAT_CHAPTER`) mantienen su decisión manual.
+- **Animaciones de movimiento específicas por ficha:** `UnitRenderer` recibe `UnitMotionState` con elevación, polvo, estiramiento y curva de desplazamiento propias de cada clase (salto alto del caballo, marcha pesada de la torre, planeo del alfil, brinco del peón, etc.), además del fotograma de marcha existente.
+- **Animaciones de ataque:** nueva fase `UnitAttackState` tras el desplazamiento con embestida, elevación, estela, chispas radiales y aro/destello de impacto por clase (peón, caballo, alfil, torre, dama y rey). `capturedUnitForLastMove` reconstruye la pieza víctima (incluida captura al paso) y `MatchSquare` la hace retroceder y desvanecerse al impactar; `MatchBoardGrid` calcula pasos de movimiento+ataque, mantiene el asentado de toques durante la animación (`isBoardMoveAnimationPending`) y respeta `LocalReducedMotion` saltando todas las fases animadas.
+- **Validación:** `:shared:jvmTest` **123/123** (nuevas pruebas de flujo Sí/No en partida y campaña, avance automático de capítulo, fases de ataque y reconstrucción de captura al paso), `:androidApp:assembleDebug` correcto (`0.8.4-2.5d-preview`, `versionCode 11`, 21 639 812 bytes) y `:androidApp:lintDebug` **0 errores** (21 avisos conocidos). APK publicado en `docs/downloads/ajedrez-rpg-debug.apk`; SHA-256 `023e134779ac8e3970d32455baa955393af747134295e0d014fbf5ae638c6f4e`.
