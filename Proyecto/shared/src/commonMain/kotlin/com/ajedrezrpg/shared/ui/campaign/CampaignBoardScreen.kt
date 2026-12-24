@@ -199,10 +199,10 @@ fun CampaignBoardScreen(
             return
         }
         if (!canInteract) {
-            coordinateFeedback = if (aiThinking) {
-                "Espera a que termine el turno rival."
-            } else {
-                "La batalla ha terminado o está pendiente de resolución."
+            coordinateFeedback = when {
+                aiThinking -> "Espera a que termine el turno rival."
+                outcome !is GameOutcome.Ongoing || campaign.resolution != null -> "La batalla ha terminado o está pendiente de resolución."
+                else -> "No es tu turno."
             }
             return
         }

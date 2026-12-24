@@ -260,4 +260,88 @@ class ChessEngineTest {
         val kingTargets = ChessRules.legalMovesFrom(kingPos, Square.fromAlgebraic("e1")).map { it.to.algebraic }.toSet()
         assertEquals(setOf("e2", "d1", "f1"), kingTargets)
     }
+
+    @Test
+    fun perftProfundidadesAdicionalesCoincidenConValoresConocidos() {
+        val start = ChessRules.standardInitialPosition()
+        assertEquals(197_281L, ChessRules.perft(start, 4))
+
+        val kiwipete = ChessRules.fromFen(
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"
+        )
+        assertEquals(97_862L, ChessRules.perft(kiwipete, 3))
+    }
+
+    @Test
+    fun capturaAlPasoNoSeGeneraSinPeonEnemigoCapturable() {
+        // Posición construida en memoria con un objetivo al paso incoherente:
+        // el peón blanco en b2 no puede capturar al paso hacia c3.
+        val whitePawn = ChessRules.fromFen("4k3/8/8/8/8/8/1P6/4K3 w - - 0 1")
+        val bogusRank = whitePawn.copy(enPassantTarget = Square.fromAlgebraic("c3"))
+        val rankMoves = ChessMoveGenerator.pseudoLegalMovesFrom(bogusRank, Square.fromAlgebraic("b2"))
+        assertFalse(rankMoves.any { it.isEnPassant })
+        assertEquals(setOf("b3", "b4"), rankMoves.map { it.to.algebraic }.toSet())
+
+        // Objetivo al paso en la fila correcta, pero la casilla del peón capturado está vacía.
+        val noCapturedPawn = ChessRules.fromFen("4k3/8/8/4P3/8/8/8/4K3 w - - 0 1")
+            .copy(enPassantTarget = Square.fromAlgebraic("d6"))
+        val emptyCaptureMoves = ChessMoveGenerator.pseudoLegalMovesFrom(
+            noCapturedPawn,
+            Square.fromAlgebraic("e5")
+        )
+        assertFalse(emptyCaptureMoves.any { it.isEnPassant })
+
+        // Objetivo al paso en la fila correcta, pero el peón de esa casilla es propio.
+        val ownPawnBlocking = ChessRules.fromFen("4k3/8/8/3PP3/8/8/8/4K3 w - - 0 1")
+            .copy(enPassantTarget = Square.fromAlgebraic("d6"))
+        val bogusCaptureMoves = ChessMoveGenerator.pseudoLegalMovesFrom(
+            ownPawnBlocking,
+            Square.fromAlgebraic("e5")
+        )
+        assertFalse(bogusCaptureMoves.any { it.isEnPassant })
+    }
+
+    @Test
+    fun fenInvalidoSeRechazaSinSilenciarLosCamposOpcionales() {
+        val malformed = listOf(
+            "4k3/8/8/8/8/8/8/4K3 w KQX - 0 1",
+            "4k3/8/8/8/8/8/8/4K3 w KK - 0 1",
+            "4k3/8/8/8/8/8/8/4K3 w - - abc 1",
+            "4k3/8/8/8/8/8/8/4K3 w - - 0 xyz",
+            "4k3/8/8/8/8/8/8/4K3 w - - 0 0",
+            "44/8/8/3k4/8/8/8/4K3 w - - 0 1",
+            "80/8/8/3k4/8/8/8/4K3 w - - 0 1",
+            "4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra"
+        )
+        malformed.forEach { fen ->
+            assertFailsWith<IllegalArgumentException>("Debe rechazar FEN '$fen'") {
+                ChessRules.fromFen(fen)
+            }
+        }
+
+        // FEN de cuatro campos sigue cargando con contadores por defecto.
+        val shortFen = ChessRules.fromFen("4k3/8/8/8/8/8/8/4K3 w - -")
+        assertEquals(0, shortFen.halfMoveClock)
+        assertEquals(1, shortFen.fullMoveNumber)
+    }
+
+    @Test
+    fun registroDeJugadaValidaUciYRechazaPromocionesInvalidas() {
+        assertEquals(
+            Move(Square.fromAlgebraic("e7"), Square.fromAlgebraic("e8"), promotion = PieceKind.QUEEN),
+            RecordedMove("e7e8q", "pawn_e7").toMove()
+        )
+        assertEquals(
+            Move(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4")),
+            RecordedMove("e2e4", "pawn_e2").toMove()
+        )
+        listOf("e2e", "e2e4x", "e7e8k", "e7e8p", "e7e8z", "i2e4").forEach { uci ->
+            assertFailsWith<IllegalArgumentException>("Debe rechazar UCI '$uci'") {
+                RecordedMove(uci, "pawn").toMove()
+            }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            RecordedMove("e7e8q", "pawn_e7", promotion = PieceKind.ROOK).toMove()
+        }
+    }
 }

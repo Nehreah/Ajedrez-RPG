@@ -40,11 +40,17 @@ data class RecordedMove(
 ) {
     fun toMove(): Move {
         val clean = uci.trim().lowercase()
-        require(clean.length >= 4) { "UCI inválido: '$uci'" }
+        require(clean.length == 4 || clean.length == 5) { "UCI inválido: '$uci'" }
         val from = Square.fromAlgebraic(clean.substring(0, 2))
         val to = Square.fromAlgebraic(clean.substring(2, 4))
-        val promo = promotion ?: clean.getOrNull(4)?.let { PieceKind.fromFenChar(it) }
-        return Move(from = from, to = to, promotion = promo)
+        val uciPromotion = clean.getOrNull(4)?.let { fenChar ->
+            PieceKind.fromFenChar(fenChar)?.takeIf { it in PieceKind.promotionOptions }
+                ?: throw IllegalArgumentException("Promoción UCI inválida: '$uci'")
+        }
+        require(promotion == null || uciPromotion == null || promotion == uciPromotion) {
+            "Promoción inconsistente en UCI '$uci'."
+        }
+        return Move(from = from, to = to, promotion = promotion ?: uciPromotion)
     }
 }
 

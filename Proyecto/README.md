@@ -8,8 +8,8 @@ Proyecto Android primero con Kotlin Multiplatform y Compose Multiplatform. El pl
 
 ## Estado actual (Fases 0–9 + lote 2.5D verificados en PC · Fase 10 desactivada)
 
-- **`:shared:jvmTest`**: **108/108 pruebas correctas**.
-- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.1-2.5d-preview`, `versionCode 8`, 21 465 727 bytes) y esquema Room `5.json` exportado.
+- **`:shared:jvmTest`**: **116/116 pruebas correctas**.
+- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.2-2.5d-preview`, `versionCode 9`, 21 463 672 bytes) y esquema Room `5.json` exportado.
 - **`:androidApp:lintDebug`**: 0 errores, 21 avisos (versiones disponibles e iconos de lanzador).
 - **Pruebas Python/Node offline**: `tools/dungeon_storage_smoke.py`, `tools/art_check.py`, `tools/duel_wire_smoke.py`, `tools/gallery_smoke.cjs`, `art-source/export-tools/audit_assets.py` y `art-source/export-tools/build_pixel_art.py` correctas.
 - **Lote 2.5D sin Blender**: 48 sprites de 64 × 64, atlas `line_units.png` (512 × 512) y `march_units.png` (896 × 2560), paletas por orden, catálogo `files/catalog.json`, `UnitRenderer` con sombra/peana/elevación, animaciones con movimiento reducido y respaldo en `SpriteCatalog`. Detalle en [`docs/FASE_2_5D.md`](docs/FASE_2_5D.md).

@@ -92,6 +92,7 @@ object ChessMoveGenerator {
 
         // Capturas diagonales (normales y al paso)
         val epTarget = position.enPassantTarget
+        val epCaptureRank = if (side == Side.WHITE) 4 else 3
         for (df in intArrayOf(-1, 1)) {
             val target = from.offset(df, dir) ?: continue
             val occupant = board[target]
@@ -103,8 +104,15 @@ object ChessMoveGenerator {
                 } else {
                     out += Move(from, target)
                 }
-            } else if (epTarget != null && target == epTarget) {
-                out += Move(from, target, isEnPassant = true)
+            } else if (occupant == null && epTarget != null && target == epTarget) {
+                // Solo es captura al paso si el peón está en su fila válida y el peón
+                // enemigo capturable sigue presente en la casilla de paso.
+                if (from.rank == epCaptureRank) {
+                    val captured = board[Square(epTarget.file, epCaptureRank)]
+                    if (captured != null && captured.side != side && captured.kind == PieceKind.PAWN) {
+                        out += Move(from, target, isEnPassant = true)
+                    }
+                }
             }
         }
     }

@@ -72,9 +72,17 @@ Se mantiene **PNG** en este lote: el ahorro principal (≈1,55 MiB) proviene de 
 - `python3 tools/art_check.py`: **OK**, 48 recursos originales 32×32, 64 celdas únicas 64×64, 16 retratos, 4 panoramas y 112 secuencias de marcha (560 fotogramas 64×64).
 - `node tools/gallery_smoke.cjs`: **OK**, 128 selecciones y 640 poses; `GALERIA.html` actualizada a celdas de 64 px.
 - `python3 tools/dungeon_storage_smoke.py` y `python3 tools/duel_wire_smoke.py`: **OK**.
-- `./gradlew :shared:jvmTest`: **108/108 pruebas correctas** (se corrigió la expectativa del test del rey y se añadieron pruebas de respaldo del catálogo y del catálogo publicado).
+- `./gradlew :shared:jvmTest`: **116/116 pruebas correctas** (se corrigió la expectativa del test del rey, se añadieron pruebas de respaldo del catálogo y del catálogo publicado, perft más profundos, validación estricta de FEN/UCI, captura al paso defensiva, avisos de tablero y flujo de tablas/jugada ilegal rival).
 - `./gradlew :androidApp:lintDebug`: **0 errores**, 21 avisos (versiones disponibles e iconos de lanzador).
-- `./gradlew :androidApp:assembleDebug`: **BUILD SUCCESSFUL**; APK debug `0.8.1-2.5d-preview` (`versionCode 8`), 21 465 727 bytes.
-- APK publicado en [`docs/downloads/ajedrez-rpg-debug.apk`](../../docs/downloads/ajedrez-rpg-debug.apk); SHA-256: `e8d8917a707ea38b740104853c373adab2e95b628e0efc11c92c44faa4f07bdc`.
+- `./gradlew :androidApp:assembleDebug`: **BUILD SUCCESSFUL**; APK debug `0.8.2-2.5d-preview` (`versionCode 9`), 21 463 672 bytes.
+- APK publicado en [`docs/downloads/ajedrez-rpg-debug.apk`](../../docs/downloads/ajedrez-rpg-debug.apk); SHA-256: `997e32837cba55745cf553e26d1b05b63bb463b1e72bd39ebba61a27cc595f10`.
+
+## Actualización 0.8.2 · tablero intuitivo y reglas reforzadas
+
+- Resaltado visual más claro en `MatchSquare`: selección con fondo y marco, destinos vacíos con halo y punto, capturas con anillo y marco tenue, enroque con doble indicador y captura al paso con anillo, todo con colores de alto contraste y semántica (`movimiento legal`, `captura legal`, `enroque legal`, `captura al paso legal`).
+- Avisos de tablero más precisos para peones bloqueados, capturas diagonales sin objetivo y turnos ajenos; los controles por coordenadas distinguen partida terminada, turno rival y espera de la IA.
+- El sonido de jugada solo se dispara cuando se añade una jugada nueva (no al reabrir partidas ni al reclamar tablas).
+- `ChessMoveGenerator` exige fila correcta y peón enemigo presente para generar captura al paso; `ChessRules.fromFen`, `CastlingRights.fromFen` y `RecordedMove.toMove` rechazan FEN/UCI malformados en lugar de aceptarlos en silencio.
+- Pruebas nuevas: perft inicial a profundidad 4 y Kiwipete a profundidad 3, FEN/UCI inválidos, captura al paso sin peón capturable, flujo de jugada ilegal de la IA, reclamación de tablas persistida y atajos de peón/promoción/aviso.
 
 Pendiente en dispositivo físico: revisar legibilidad en 360/412/800 dp con fuente al 200 %, TalkBack, movimiento reducido real y fluidez/consumo de la marcha y los destellos en un teléfono Android. No se modificó la lógica de juego durante este plan.

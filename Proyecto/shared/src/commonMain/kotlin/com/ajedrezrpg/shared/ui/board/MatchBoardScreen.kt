@@ -127,6 +127,7 @@ fun MatchBoardScreen(
     var coordinateFeedback by rememberSaveable { mutableStateOf<String?>(null) }
     var tapFeedbackMessage by rememberSaveable(match.matchId) { mutableStateOf<String?>(null) }
     var tapFeedbackWarning by rememberSaveable(match.matchId) { mutableStateOf(false) }
+    var lastSoundMoveCount by rememberSaveable(match.matchId) { mutableStateOf(match.moveHistory.size) }
 
     LaunchedEffect(match.matchId, match.revision, match.claimedDrawReason) {
         selectedSquareText = null
@@ -135,7 +136,8 @@ fun MatchBoardScreen(
         coordinateFeedback = null
         tapFeedbackMessage = null
         tapFeedbackWarning = false
-        if (match.revision > 0L) {
+        val newMoveApplied = match.moveHistory.size > lastSoundMoveCount
+        if (newMoveApplied) {
             val effect = when {
                 outcome is GameOutcome.Checkmate || outcome is GameOutcome.VariantVictory -> SoundEffect.VICTORY
                 outcome is GameOutcome.Ongoing && outcome.inCheck -> SoundEffect.CHECK
@@ -145,6 +147,7 @@ fun MatchBoardScreen(
             }
             sound.play(effect)
         }
+        lastSoundMoveCount = match.moveHistory.size
     }
 
     val selectedSquare = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
@@ -208,10 +211,10 @@ fun MatchBoardScreen(
             return
         }
         if (!canInteract) {
-            coordinateFeedback = if (aiThinking) {
-                "Espera a que termine el turno rival."
-            } else {
-                "La partida ha terminado."
+            coordinateFeedback = when {
+                aiThinking -> "Espera a que termine el turno rival."
+                outcome !is GameOutcome.Ongoing -> "La partida ha terminado."
+                else -> "No es tu turno."
             }
             return
         }
@@ -856,6 +859,8 @@ internal fun MatchBoardGrid(
                                     isLegalTarget = legalMoves.isNotEmpty(),
                                     isLegalCapture = legalMoves.isNotEmpty() &&
                                         (piece != null || legalMoves.any { it.isEnPassant }),
+                                    isLegalCastling = legalMoves.any { it.isCastling },
+                                    isLegalEnPassant = legalMoves.any { it.isEnPassant },
                                     isCheckSquare = checkSquare == square,
                                     motion = moving?.takeIf { it.to == square },
                                     direction = if (match.boardFlipped) -1 else 1,
@@ -909,6 +914,8 @@ private fun MatchSquare(
     isLastMoveCaptureSquare: Boolean,
     isLegalTarget: Boolean,
     isLegalCapture: Boolean,
+    isLegalCastling: Boolean,
+    isLegalEnPassant: Boolean,
     isCheckSquare: Boolean,
     motion: Move?,
     direction: Int,
@@ -928,9 +935,20 @@ private fun MatchSquare(
     val lastMoveTint = if (isLightSquare) Color(0x33C98B2E) else Color(0x44F2C46B)
     val lastMoveAccent = if (isLightSquare) BoardPalette.SelectionBorderDark else BoardPalette.SelectionBorder
     val selectionColor = if (isLightSquare) BoardPalette.SelectionBorderDark else BoardPalette.SelectionBorder
-    val legalColor = MaterialTheme.colorScheme.primary
+    val legalColor = when {
+        highContrast && isLightSquare -> Color(0xFF0B4D27)
+        highContrast -> Color(0xFFB4FFD0)
+        isLightSquare -> Color(0xFF1C6B3C)
+        else -> Color(0xFF8FE3B0)
+    }
     val checkColor = MaterialTheme.colorScheme.error
-    val captureColor = if (highContrast) Color(0xFFFF6B6B) else Color(0xFFB00020)
+    val captureColor = if (isLightSquare) Color(0xFFB00020) else Color(0xFFFF8A8A)
+    val legalLabel = when {
+        isLegalCastling -> "enroque legal"
+        isLegalEnPassant -> "captura al paso legal"
+        isLegalCapture -> "captura legal"
+        else -> "movimiento legal"
+    }
 
     val description = remember(
         kingdom,
@@ -941,6 +959,8 @@ private fun MatchSquare(
         isLastMoveCaptureSquare,
         isLegalTarget,
         isLegalCapture,
+        isLegalCastling,
+        isLegalEnPassant,
         isCheckSquare
     ) {
         buildString {
@@ -962,7 +982,7 @@ private fun MatchSquare(
             if (isLastMoveSquare) {
                 flags += if (isLastMoveCaptureSquare) "última jugada con captura" else "última jugada"
             }
-            if (isLegalTarget) flags += if (isLegalCapture) "captura legal" else "movimiento legal"
+            if (isLegalTarget) flags += legalLabel
             if (isCheckSquare) flags += "rey en jaque"
             if (flags.isNotEmpty()) {
                 append(". ")
@@ -975,7 +995,7 @@ private fun MatchSquare(
         if (isLastMoveSquare) {
             add(if (isLastMoveCaptureSquare) "Última jugada con captura" else "Última jugada")
         }
-        if (isLegalTarget) add(if (isLegalCapture) "Captura legal" else "Movimiento legal")
+        if (isLegalTarget) add(legalLabel.replaceFirstChar { it.uppercase() })
         if (isCheckSquare) add("Jaque")
     }.joinToString(", ")
 
@@ -1008,6 +1028,13 @@ private fun MatchSquare(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(lastMoveTint)
+            )
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(selectionColor.copy(alpha = 0.22f))
             )
         }
 
@@ -1114,18 +1141,38 @@ private fun MatchSquare(
             }
 
             if (isLegalTarget) {
+                val markerColor = if (isLegalCapture) captureColor else legalColor
                 if (isLegalCapture) {
+                    drawRect(color = markerColor.copy(alpha = 0.12f))
                     drawCircle(
-                        color = legalColor,
-                        radius = shortest * 0.42f,
+                        color = markerColor,
+                        radius = shortest * 0.41f,
                         center = center,
                         style = Stroke(width = 3.dp.toPx())
                     )
+                    drawCircle(
+                        color = markerColor,
+                        radius = shortest * 0.12f,
+                        center = center
+                    )
                 } else {
                     drawCircle(
-                        color = legalColor,
-                        radius = shortest * 0.15f,
+                        color = markerColor.copy(alpha = 0.24f),
+                        radius = shortest * 0.30f,
                         center = center
+                    )
+                    drawCircle(
+                        color = markerColor,
+                        radius = shortest * 0.17f,
+                        center = center
+                    )
+                }
+                if (isLegalCastling) {
+                    drawCircle(
+                        color = markerColor,
+                        radius = shortest * 0.31f,
+                        center = center,
+                        style = Stroke(width = 2.dp.toPx())
                     )
                 }
             }

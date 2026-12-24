@@ -277,7 +277,7 @@ object ChessRules {
         }
     ): Position {
         val parts = fen.trim().split(Regex("\\s+"))
-        require(parts.size >= 4) { "FEN incompleto: '$fen'" }
+        require(parts.size in 4..6) { "FEN incompleto o con campos de más: '$fen'" }
 
         val ranks = parts[0].split('/')
         require(ranks.size == 8) { "El tablero FEN debe tener 8 filas: '${parts[0]}'" }
@@ -287,12 +287,19 @@ object ChessRules {
             val rank = 7 - fenRankIndex
             val row = ranks[fenRankIndex]
             var file = 0
+            var previousWasDigit = false
             for (ch in row) {
-                if (ch.isDigit()) {
+                if (ch in '1'..'8') {
+                    require(!previousWasDigit) { "Casillas vacías consecutivas inválidas en la fila FEN '$row'." }
                     file += ch - '0'
+                    previousWasDigit = true
+                    require(file <= 8) { "La fila FEN ${rank + 1} supera las 8 casillas: '$row'" }
                 } else {
+                    require(!ch.isDigit()) { "Dígito de casilla vacía inválido en la fila FEN '$row'." }
+                    previousWasDigit = false
                     val kind = PieceKind.fromFenChar(ch)
                         ?: throw IllegalArgumentException("Símbolo de pieza FEN inválido: '$ch'")
+                    require(file < 8) { "La fila FEN ${rank + 1} supera las 8 casillas: '$row'" }
                     val side = if (ch.isUpperCase()) Side.WHITE else Side.BLACK
                     val sq = Square(file, rank)
                     pieceMap[sq] = ChessPiece(idProvider(sq, side, kind), side, kind)
@@ -308,9 +315,24 @@ object ChessRules {
             else -> throw IllegalArgumentException("Turno FEN inválido: '${parts[1]}'")
         }
         val castling = CastlingRights.fromFen(parts[2])
-        val enPassant = if (parts[3] == "-") null else Square.fromAlgebraic(parts[3])
-        val halfMove = parts.getOrNull(4)?.toIntOrNull() ?: 0
-        val fullMove = parts.getOrNull(5)?.toIntOrNull() ?: 1
+        val enPassant = if (parts[3] == "-") {
+            null
+        } else {
+            Square.tryFromAlgebraic(parts[3])
+                ?: throw IllegalArgumentException("Casilla de captura al paso FEN inválida: '${parts[3]}'")
+        }
+        val halfMove = if (parts.size >= 5) {
+            parts[4].toIntOrNull()
+                ?: throw IllegalArgumentException("Contador de medios movimientos FEN inválido: '${parts[4]}'")
+        } else {
+            0
+        }
+        val fullMove = if (parts.size >= 6) {
+            parts[5].toIntOrNull()
+                ?: throw IllegalArgumentException("Número de jugada FEN inválido: '${parts[5]}'")
+        } else {
+            1
+        }
 
         val position = Position(
             board = Board.fromMap(pieceMap),

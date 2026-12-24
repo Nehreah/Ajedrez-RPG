@@ -4,10 +4,10 @@ Juego de ajedrez con elementos de RPG para Android, construido con **Kotlin Mult
 
 ## Descarga directa (APK de prueba)
 
-- **APK de prueba (`0.8.1-2.5d-preview`, debug):** [Descargar `ajedrez-rpg-debug.apk`](docs/downloads/ajedrez-rpg-debug.apk) (~20 MB · Android 8.0+ / API 26)
+- **APK de prueba (`0.8.2-2.5d-preview`, debug):** [Descargar `ajedrez-rpg-debug.apk`](docs/downloads/ajedrez-rpg-debug.apk) (~20 MB · Android 8.0+ / API 26)
 - **Enlace directo desde GitHub:** [https://github.com/Nehreah/Ajedrez-RPG/raw/main/docs/downloads/ajedrez-rpg-debug.apk](https://github.com/Nehreah/Ajedrez-RPG/raw/main/docs/downloads/ajedrez-rpg-debug.apk)
 - **Página de presentación (`docs/index.html`):** [Ver índice web](docs/index.html) (GitHub Pages: `https://nehreah.github.io/Ajedrez-RPG/`)
-- **SHA-256:** `e8d8917a707ea38b740104853c373adab2e95b628e0efc11c92c44faa4f07bdc`
+- **SHA-256:** `997e32837cba55745cf553e26d1b05b63bb463b1e72bd39ebba61a27cc595f10`
 
 > Este APK es de **depuración para pruebas**. Más adelante se publicará la versión firmada fuera del repositorio.
 
@@ -24,7 +24,8 @@ Juego de ajedrez con elementos de RPG para Android, construido con **Kotlin Mult
 
 ## Estado actual
 
-- **Fases 0–9 (código) + lote 2.5D:** verificadas en PC con **108/108 pruebas JVM** (`:shared:jvmTest`), compilación debug correcta (`:androidApp:assembleDebug`, versión `0.8.1-2.5d-preview`, `versionCode 8`) y **0 errores** en `:androidApp:lintDebug` (21 avisos de versiones disponibles e iconos de lanzador).
+- **Fases 0–9 (código) + lote 2.5D:** verificadas en PC con **116/116 pruebas JVM** (`:shared:jvmTest`), compilación debug correcta (`:androidApp:assembleDebug`, versión `0.8.2-2.5d-preview`, `versionCode 9`) y **0 errores** en `:androidApp:lintDebug` (21 avisos de versiones disponibles e iconos de lanzador).
+- **Tablero y reglas (0.8.2):** resaltado intuitivo de selección, destinos legales, capturas, enroque y captura al paso con semántica accesible; avisos explicativos por pieza; validación FEN/UCI y generación de captura al paso endurecidas con pruebas adicionales de perft y flujo de partida.
 - **Fase 10:** **desactivada** (`FeatureFlags.PHASE_10_ENABLED = false`) hasta reactivación manual por el usuario.
 - **Pendiente en dispositivo físico / publicación:** migración Room `4 → 5` sobre datos reales, prueba de copias SAF, duelo cercano en dos teléfonos, revisión de accesibilidad (`360/412/800 dp`, fuente `200 %`, TalkBack), mediciones de rendimiento y firma del AAB fuera del repositorio.
 

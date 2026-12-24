@@ -318,6 +318,37 @@ fun explainIllegalBoardMove(
         )
     }
 
+    if (piece.kind == PieceKind.PAWN) {
+        val dir = if (piece.side == Side.WHITE) 1 else -1
+        val destPiece = position.board[to]
+        if (to.file == from.file) {
+            if (destPiece != null) {
+                return BoardNotice(
+                    "El peón en ${from.algebraic} no puede avanzar a ${to.algebraic}: la casilla está ocupada.",
+                    isWarning = true
+                )
+            }
+            return BoardNotice(
+                "El peón en ${from.algebraic} no puede moverse a ${to.algebraic}: solo avanza en línea recta una casilla (o dos desde su fila inicial).",
+                isWarning = true
+            )
+        }
+        if (kotlin.math.abs(to.file - from.file) == 1 && to.rank - from.rank == dir) {
+            if (destPiece == null) {
+                return BoardNotice(
+                    "El peón en ${from.algebraic} no puede capturar en ${to.algebraic}: no hay pieza enemiga que capturar.",
+                    isWarning = true
+                )
+            }
+            if (destPiece.side == piece.side) {
+                return BoardNotice(
+                    "El peón en ${from.algebraic} no puede capturar en ${to.algebraic}: esa casilla está ocupada por una pieza tuya.",
+                    isWarning = true
+                )
+            }
+        }
+    }
+
     // Si es una pieza deslizante (Torre, Alfil, Dama) en línea válida, indicar qué casilla la bloquea
     val df = to.file - from.file
     val dr = to.rank - from.rank

@@ -150,6 +150,11 @@ data class CastlingRights(
 
         fun fromFen(fenPart: String): CastlingRights {
             if (fenPart == "-") return NONE
+            require(
+                fenPart.isNotEmpty() &&
+                    fenPart.all { it == 'K' || it == 'Q' || it == 'k' || it == 'q' } &&
+                    fenPart.toSet().size == fenPart.length
+            ) { "Derechos de enroque FEN inválidos: '$fenPart'" }
             return CastlingRights(
                 whiteKingSide = 'K' in fenPart,
                 whiteQueenSide = 'Q' in fenPart,

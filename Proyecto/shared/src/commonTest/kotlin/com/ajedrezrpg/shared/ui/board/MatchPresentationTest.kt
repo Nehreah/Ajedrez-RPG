@@ -211,4 +211,107 @@ class MatchPresentationTest {
             assertTrue(tap is BoardTapResult.ExecuteMove, "La torre en d4 debe poder moverse a $target")
         }
     }
+
+    @Test
+    fun movimientosLegalesDePeonAlPasoYEnroqueSonIntuitivos() {
+        // Captura al paso tocando peón origen y casilla destino vacía.
+        val epPos = ChessRules.fromFen("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1")
+        val epOutcome = ChessRules.evaluateOutcome(epPos)
+        val epTap = handleBoardSquareTap(
+            position = epPos,
+            outcome = epOutcome,
+            currentSelection = Square.fromAlgebraic("e5"),
+            tappedSquare = Square.fromAlgebraic("d6"),
+            canInteract = true,
+            aiThinking = false
+        )
+        val epMove = (epTap as BoardTapResult.ExecuteMove).move
+        assertTrue(epMove.isEnPassant)
+        assertEquals("e5d6", epMove.uci)
+
+        // Tocar un peón que corona y luego la casilla de promoción pide elegir pieza.
+        val promoPos = ChessRules.fromFen("7k/4P3/8/8/8/8/8/4K3 w - - 0 1")
+        val promoOutcome = ChessRules.evaluateOutcome(promoPos)
+        val promoSelect = handleBoardSquareTap(
+            position = promoPos,
+            outcome = promoOutcome,
+            currentSelection = null,
+            tappedSquare = Square.fromAlgebraic("e7"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertEquals(Square.fromAlgebraic("e7"), (promoSelect as BoardTapResult.Select).square)
+        val promoRequest = handleBoardSquareTap(
+            position = promoPos,
+            outcome = promoOutcome,
+            currentSelection = Square.fromAlgebraic("e7"),
+            tappedSquare = Square.fromAlgebraic("e8"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(promoRequest is BoardTapResult.RequestPromotion)
+        assertEquals("e7", (promoRequest as BoardTapResult.RequestPromotion).from.algebraic)
+        assertEquals("e8", promoRequest.to.algebraic)
+
+        // Un destino ilegal mantiene la selección y explica el motivo.
+        val illegalTap = handleBoardSquareTap(
+            position = epPos,
+            outcome = epOutcome,
+            currentSelection = Square.fromAlgebraic("e5"),
+            tappedSquare = Square.fromAlgebraic("e7"),
+            canInteract = true,
+            aiThinking = false
+        )
+        val kept = illegalTap as BoardTapResult.Select
+        assertEquals(Square.fromAlgebraic("e5"), kept.square)
+        assertTrue(kept.notice?.isWarning == true)
+        assertTrue(kept.notice?.message?.contains("peón") == true)
+    }
+
+    @Test
+    fun avisosDePeonYDeTurnoExplicanConClaridad() {
+        val pos = ChessRules.fromFen("4k3/8/8/8/8/4p3/4P3/4K3 w - - 0 1")
+        val outcome = ChessRules.evaluateOutcome(pos)
+        val blocked = explainIllegalBoardMove(
+            position = pos,
+            outcome = outcome,
+            from = Square.fromAlgebraic("e2"),
+            to = Square.fromAlgebraic("e3"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(blocked.isWarning)
+        assertTrue(blocked.message.contains("ocupada"))
+
+        val emptyDiagonal = ChessRules.fromFen("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1")
+        val emptyCapture = explainIllegalBoardMove(
+            position = emptyDiagonal,
+            outcome = ChessRules.evaluateOutcome(emptyDiagonal),
+            from = Square.fromAlgebraic("e2"),
+            to = Square.fromAlgebraic("d3"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(emptyCapture.message.contains("no hay pieza enemiga"))
+
+        val doublePushBlocked = explainIllegalBoardMove(
+            position = emptyDiagonal,
+            outcome = ChessRules.evaluateOutcome(emptyDiagonal),
+            from = Square.fromAlgebraic("e2"),
+            to = Square.fromAlgebraic("e5"),
+            canInteract = true,
+            aiThinking = false
+        )
+        assertTrue(doublePushBlocked.message.contains("solo avanza"))
+
+        val notYourTurn = explainBoardSelection(
+            position = emptyDiagonal,
+            outcome = ChessRules.evaluateOutcome(emptyDiagonal),
+            selectedSquare = Square.fromAlgebraic("e2"),
+            canInteract = false,
+            aiThinking = false
+        )
+        assertEquals("No es tu turno.", notYourTurn?.message)
+        assertTrue(notYourTurn?.isWarning == true)
+    }
 }

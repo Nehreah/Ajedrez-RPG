@@ -7,6 +7,9 @@ import com.ajedrezrpg.shared.domain.army.ArmyFactory
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.chess.AiEvaluationRequest
 import com.ajedrezrpg.shared.domain.chess.AiEvaluationResult
+import com.ajedrezrpg.shared.domain.chess.DrawClaim
+import com.ajedrezrpg.shared.domain.chess.DrawReason
+import com.ajedrezrpg.shared.domain.chess.GameOutcome
 import com.ajedrezrpg.shared.domain.chess.GameVariant
 import com.ajedrezrpg.shared.domain.chess.MatchEngine
 import com.ajedrezrpg.shared.domain.chess.MatchScenario
@@ -282,6 +285,105 @@ class MatchFlowTest {
             assertEquals(2L, afterRetry.revision)
             assertFalse(holder.state.value.aiThinking)
             assertEquals(null, holder.state.value.errorMessage)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun jugadaIlegalDelRivalSeDescartaYPermiteReintentar() = runBlocking {
+        val kingdomRepo = InMemoryKingdomRepository(createKingdom())
+        val prefsRepo = InMemoryPreferencesRepository()
+        val matchRepo = InMemoryMatchRepository()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        var returnIllegal = true
+        try {
+            val holder = AppStateHolder(
+                kingdomRepository = kingdomRepo,
+                preferencesRepository = prefsRepo,
+                scope = scope,
+                clockMs = { 10L },
+                matchRepository = matchRepo,
+                evaluateAi = { request ->
+                    if (returnIllegal) {
+                        AiEvaluationResult(
+                            matchId = request.matchId,
+                            revision = request.revision,
+                            move = Move(Square.fromAlgebraic("e7"), Square.fromAlgebraic("e2"))
+                        )
+                    } else {
+                        SimpleChessAi.chooseMove(request)
+                    }
+                }
+            )
+            holder.initialize()
+            holder.startNewMatch(MatchScenario.CLASSIC_LOCAL)
+            holder.playPlayerMove(Move(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4")))
+
+            val afterIllegal = holder.state.value.activeMatch
+            assertNotNull(afterIllegal)
+            assertEquals(1, afterIllegal.moveHistory.size)
+            assertEquals(1L, afterIllegal.revision)
+            assertEquals(Side.BLACK, MatchEngine.position(afterIllegal).sideToMove)
+            assertFalse(holder.state.value.aiThinking)
+            assertNotNull(holder.state.value.errorMessage)
+            assertEquals(afterIllegal, matchRepo.loadActiveMatch())
+
+            returnIllegal = false
+            holder.retryAiResponse()
+            val afterRetry = holder.state.value.activeMatch
+            assertNotNull(afterRetry)
+            assertEquals(2, afterRetry.moveHistory.size)
+            assertEquals(2L, afterRetry.revision)
+            assertEquals(Side.WHITE, MatchEngine.position(afterRetry).sideToMove)
+            assertFalse(holder.state.value.aiThinking)
+            assertEquals(null, holder.state.value.errorMessage)
+            assertEquals(afterRetry, matchRepo.loadActiveMatch())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun reclamacionDeTablasSePersisteYBloqueaNuevasJugadas() = runBlocking {
+        val kingdomRepo = InMemoryKingdomRepository(createKingdom())
+        val prefsRepo = InMemoryPreferencesRepository()
+        val matchRepo = InMemoryMatchRepository()
+        val saved = MatchState(
+            matchId = "fifty_move_match",
+            scenario = MatchScenario.CLASSIC_LOCAL,
+            variant = GameVariant.CLASSIC,
+            initialFen = "4k3/8/8/8/8/8/8/4KR2 w - - 100 60",
+            initialWhiteIdsBySquare = mapOf("e1" to "white_king_e1", "f1" to "white_rook_f1"),
+            initialBlackIdsBySquare = mapOf("e8" to "enemy_king_e8")
+        )
+        matchRepo.saveActiveMatch(saved)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val holder = AppStateHolder(
+                kingdomRepository = kingdomRepo,
+                preferencesRepository = prefsRepo,
+                scope = scope,
+                clockMs = { 10L },
+                matchRepository = matchRepo,
+                evaluateAi = { request -> SimpleChessAi.chooseMove(request) }
+            )
+            holder.initialize()
+            assertIs<AppRoute.MatchBoard>(holder.state.value.route)
+
+            holder.claimDraw(DrawClaim.FIFTY_MOVE_RULE)
+            val afterClaim = holder.state.value.activeMatch
+            assertNotNull(afterClaim)
+            assertEquals(1L, afterClaim.revision)
+            assertEquals(DrawReason.FIFTY_MOVE_RULE_CLAIMED, afterClaim.claimedDrawReason)
+            assertIs<GameOutcome.Draw>(holder.state.value.matchOutcome)
+            assertEquals(afterClaim, matchRepo.loadActiveMatch())
+
+            // Tras reclamar tablas no se aceptan más jugadas ni una segunda reclamación.
+            holder.playPlayerMove(Move(Square.fromAlgebraic("f1"), Square.fromAlgebraic("f2")))
+            assertEquals(0, holder.state.value.activeMatch?.moveHistory?.size)
+            holder.claimDraw(DrawClaim.FIFTY_MOVE_RULE)
+            assertEquals(1L, holder.state.value.activeMatch?.revision)
         } finally {
             scope.cancel()
         }
