@@ -60,6 +60,7 @@ import com.ajedrezrpg.shared.domain.campaign.CampaignBattleResolution
 import com.ajedrezrpg.shared.domain.campaign.CampaignChapter
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
+import com.ajedrezrpg.shared.domain.campaign.CampaignStory
 import com.ajedrezrpg.shared.domain.chess.ChessRules
 import com.ajedrezrpg.shared.domain.chess.DrawClaim
 import com.ajedrezrpg.shared.domain.chess.GameOutcome
@@ -100,6 +101,8 @@ fun CampaignBoardScreen(
     onNextChapter: () -> Unit,
     onRetryChapter: () -> Unit,
     onBack: () -> Unit,
+    seenStoryIds: Set<String> = emptySet(),
+    onMarkStorySeen: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
@@ -123,6 +126,7 @@ fun CampaignBoardScreen(
     }
     var showCoordinates by rememberSaveable { mutableStateOf(false) }
     var showJournal by rememberSaveable { mutableStateOf(false) }
+    var showObjective by rememberSaveable { mutableStateOf(false) }
     var showMoreMenu by rememberSaveable { mutableStateOf(false) }
     var originFile by rememberSaveable { mutableStateOf("e") }
     var originRank by rememberSaveable { mutableStateOf("2") }
@@ -422,14 +426,8 @@ fun CampaignBoardScreen(
                     tint = MedievalColors.Gold
                 )
                 Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
-                val rivalLabel = when (chapter) {
-                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_I -> "Isolde"
-                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_II -> "Severin"
-                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_III -> "Guardia del reino"
-                    com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_IV -> "Oswald"
-                }
                 Text(
-                    text = rivalLabel,
+                    text = chapter.enemyLeaderName,
                     style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                     color = MedievalColors.Cream
                 )
@@ -557,7 +555,7 @@ fun CampaignBoardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BoardFooterAction(
-                        glyph = "📖",
+                        glyph = "▤",
                         label = "Diario",
                         active = showJournal,
                         onClick = { showJournal = !showJournal }
@@ -566,9 +564,9 @@ fun CampaignBoardScreen(
                     BoardFooterAction(
                         glyph = "⌖",
                         label = "Objetivo",
-                        active = showCoordinates,
-                        onClick = { showCoordinates = !showCoordinates },
-                        modifier = Modifier.testTag("campaign_toggle_coordinate_picker")
+                        active = showObjective,
+                        onClick = { showObjective = !showObjective },
+                        modifier = Modifier.testTag("campaign_toggle_objective")
                     )
                     Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
                     BoardFooterAction(
@@ -580,11 +578,15 @@ fun CampaignBoardScreen(
                     )
                 }
 
+                if (showObjective) {
+                    CampaignBriefingCard(chapter = chapter)
+                }
+
                 if (showCoordinates) {
                     AjedrezCard {
                         Text(
-                            text = "Objetivo: ${chapter.objective}",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "Selección por coordenadas",
+                            style = MaterialTheme.typography.titleSmall,
                             color = MedievalColors.Gold
                         )
                     }
@@ -645,6 +647,15 @@ fun CampaignBoardScreen(
                         text = "Objetivo: ${chapter.objective}",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    TextButton(
+                        onClick = {
+                            showMoreMenu = false
+                            showCoordinates = true
+                        },
+                        modifier = Modifier.testTag("campaign_open_coordinates")
+                    ) {
+                        Text("Abrir selección por coordenadas")
+                    }
                 }
             },
             confirmButton = {
@@ -661,6 +672,66 @@ fun CampaignBoardScreen(
                 ) {
                     Text("Salir del tablero")
                 }
+            }
+        )
+    }
+
+    val introKey = "intro:${campaign.campaignId}:${battle.matchId}"
+    val showIntroDialogue = campaign.resolution == null &&
+        outcome is GameOutcome.Ongoing &&
+        battle.moveHistory.isEmpty() &&
+        introKey !in seenStoryIds
+    if (showIntroDialogue) {
+        val dialogue = CampaignStory.introDialogue(chapter, kingdom.name)
+            .copy(id = introKey)
+        CampaignStoryDialog(
+            dialogue = dialogue,
+            onComplete = {
+                onMarkStorySeen(introKey)
+                showObjective = true
+            },
+            onDismiss = { onMarkStorySeen(introKey) }
+        )
+    }
+
+    val currentResolution = campaign.resolution
+    val resolutionKey = currentResolution?.let { resolution ->
+        "result:${campaign.campaignId}:${battle.matchId}:${campaign.revision}:${resolution.name}"
+    }
+    if (currentResolution != null && resolutionKey != null && resolutionKey !in seenStoryIds) {
+        val dialogue = when (currentResolution) {
+            CampaignBattleResolution.CHAPTER_CLEARED -> CampaignStory.victoryDialogue(
+                chapter = chapter,
+                kingdomName = kingdom.name,
+                aliveCount = campaign.roster.aliveCount,
+                prisoners = campaign.prisoners.size,
+                nextChapter = chapter.next
+            )
+            CampaignBattleResolution.EXPEDITION_COMPLETED -> CampaignStory.finalVictoryDialogue(
+                kingdomName = kingdom.name,
+                aliveCount = campaign.roster.aliveCount,
+                prisoners = campaign.prisoners.size
+            )
+            CampaignBattleResolution.REPEAT_CHAPTER -> CampaignStory.repeatDialogue(chapter, kingdom.name)
+            CampaignBattleResolution.EXPEDITION_DEFEATED -> CampaignStory.defeatDialogue(chapter, kingdom.name)
+            CampaignBattleResolution.EXPEDITION_WITHDRAWN -> CampaignStory.withdrawalDialogue(kingdom.name)
+        }
+        CampaignStoryDialog(
+            dialogue = dialogue.copy(id = resolutionKey),
+            onComplete = {
+                onMarkStorySeen(resolutionKey)
+                when (currentResolution) {
+                    CampaignBattleResolution.CHAPTER_CLEARED -> onNextChapter()
+                    CampaignBattleResolution.REPEAT_CHAPTER -> onRetryChapter()
+                    CampaignBattleResolution.EXPEDITION_COMPLETED,
+                    CampaignBattleResolution.EXPEDITION_DEFEATED,
+                    CampaignBattleResolution.EXPEDITION_WITHDRAWN -> onBack()
+                }
+            },
+            onDismiss = if (currentResolution == CampaignBattleResolution.REPEAT_CHAPTER) {
+                { onMarkStorySeen(resolutionKey) }
+            } else {
+                null
             }
         )
     }
@@ -858,7 +929,7 @@ private fun CampaignResolutionText(
             CampaignBattleResolution.CHAPTER_CLEARED -> {
                 headline = "Capítulo ${chapter.roman} superado"
                 detail = "La expedición avanza con ${campaign.roster.aliveCount} supervivientes y " +
-                    "${campaign.prisoners.size} prisioneros registrados. El siguiente capítulo se iniciará automáticamente."
+                    "${campaign.prisoners.size} prisioneros registrados. Lee el interludio y continúa al siguiente capítulo."
             }
             CampaignBattleResolution.REPEAT_CHAPTER -> {
                 headline = "Capítulo ${chapter.roman} sin resolver"
@@ -918,6 +989,54 @@ private fun CampaignResolutionText(
             text = turnText,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+internal fun CampaignBriefingCard(chapter: CampaignChapter) {
+    val lore = CampaignStory.loreFor(chapter)
+    AjedrezCard(highlighted = true) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ElegantGlyph(glyph = lore.leadGlyph, size = 22.dp, tint = MedievalColors.GoldLight)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Objetivo del capítulo ${chapter.roman}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MedievalColors.Cream
+                )
+                Text(
+                    text = lore.leaderTitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = MedievalSerif,
+                        fontStyle = FontStyle.Italic
+                    ),
+                    color = MedievalColors.Gold
+                )
+            }
+            StatusPill(text = chapter.enemyLeaderName, highlighted = true)
+        }
+        Text(
+            text = chapter.objective,
+            style = MaterialTheme.typography.bodySmall,
+            color = MedievalColors.Cream
+        )
+        Text(
+            text = "Cómo actúa: ${lore.conduct}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MedievalColors.Subtext
+        )
+        Text(
+            text = lore.dossier,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = MedievalSerif,
+                fontStyle = FontStyle.Italic
+            ),
+            color = MedievalColors.Subtext
         )
     }
 }

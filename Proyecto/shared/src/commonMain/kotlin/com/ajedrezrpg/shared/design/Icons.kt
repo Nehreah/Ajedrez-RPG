@@ -72,7 +72,7 @@ fun iconForGlyph(glyph: String?): MedievalIcon? = when (glyph?.trim()) {
     "⚑", "⚐", "🚩" -> MedievalIcon.FLAG
     "⛩", "⛩️", "🏰" -> MedievalIcon.GATE
     "⛺", "⛺️" -> MedievalIcon.CAMP
-    "📖", "📕", "📚" -> MedievalIcon.BOOK
+    "📖", "📕", "📚", "▤" -> MedievalIcon.BOOK
     "📜" -> MedievalIcon.SCROLL
     "🪙", "💰" -> MedievalIcon.COIN
     "🎒" -> MedievalIcon.SATCHEL

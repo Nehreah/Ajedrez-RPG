@@ -456,7 +456,9 @@ fun AjedrezRpgApp(
                                         onRetryAi = stateHolder::retryCampaignAiResponse,
                                         onNextChapter = stateHolder::nextCampaignChapter,
                                         onRetryChapter = stateHolder::retryCampaignChapter,
-                                        onBack = { stateHolder.navigateBack() }
+                                        onBack = { stateHolder.navigateBack() },
+                                        seenStoryIds = state.seenCampaignStoryIds,
+                                        onMarkStorySeen = stateHolder::markCampaignStorySeen
                                     )
                                 } else {
                                     Box(
@@ -485,7 +487,8 @@ fun AjedrezRpgApp(
                                         onPurchaseSpecialization = stateHolder::purchaseSpecialization,
                                         onOpenTraining = stateHolder::openTraining,
                                         onReproduceTitle = stateHolder::reproduceTitle,
-                                        onBack = { stateHolder.navigateBack() }
+                                        onBack = { stateHolder.navigateBack() },
+                                        onOpenCampaign = { stateHolder.openCampaignOverview() }
                                     )
                                 } else if (kingdom != null) {
                                     val fallback = ProgressionEngine.initialProgression(kingdom)
@@ -500,7 +503,8 @@ fun AjedrezRpgApp(
                                         onPurchaseSpecialization = stateHolder::purchaseSpecialization,
                                         onOpenTraining = stateHolder::openTraining,
                                         onReproduceTitle = stateHolder::reproduceTitle,
-                                        onBack = { stateHolder.navigateBack() }
+                                        onBack = { stateHolder.navigateBack() },
+                                        onOpenCampaign = { stateHolder.openCampaignOverview() }
                                     )
                                 } else {
                                     FoundationScreen(

@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,11 +72,17 @@ fun BarracksScreen(
     onOpenTraining: (String) -> Unit,
     onReproduceTitle: (TitleId) -> Unit,
     onBack: () -> Unit,
+    onOpenCampaign: (() -> Unit)? = null,
     catalog: ProgressionCatalog = ProgressionCatalog(),
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalSpacing.current
     val activeCampaign = campaign?.status == CampaignStatus.ACTIVE
+    var showGuide by rememberSaveable(kingdom.id) { mutableStateOf(true) }
+    var pendingRecruitId by rememberSaveable(kingdom.id) { mutableStateOf<String?>(null) }
+    var pendingPrepare by rememberSaveable(kingdom.id) { mutableStateOf(false) }
+    var pendingSpecSoldierId by rememberSaveable(kingdom.id) { mutableStateOf<String?>(null) }
+    var pendingSpecId by rememberSaveable(kingdom.id) { mutableStateOf<String?>(null) }
     var showRecruitSection by rememberSaveable(kingdom.id) { mutableStateOf(false) }
     var showSpecSection by rememberSaveable(kingdom.id) { mutableStateOf(false) }
     var showMemorySection by rememberSaveable(kingdom.id) { mutableStateOf(false) }
@@ -172,15 +180,193 @@ fun BarracksScreen(
                 )
             }
 
+            val completedTrainingIds = progression.completedTrainingProblemIds
+            val totalLessons = TrainingCatalog.problems.size
+            val solvedLessons = TrainingCatalog.solvedCount(completedTrainingIds)
+            val nextLesson = TrainingCatalog.nextUnsolved(completedTrainingIds)
+            val canPrepare = !activeCampaign &&
+                !progression.companyPrepared &&
+                progression.resources.canAfford(catalog.companyPreparationCost)
+            val canRecruit = !activeCampaign &&
+                progression.resources.canAfford(catalog.recruitCost)
+            val guideSteps = listOf(
+                "Academia" to "Lecciones superadas: $solvedLessons/$totalLessons. Entrena sin coste para ganar recursos.",
+                "Compañía" to "Prepara la próxima compañía antes de partir de expedición.",
+                "Expedición" to "Avanza por los capítulos y protege a tus dieciséis soldados.",
+                "Memoria" to "Recluta sucesores o recupera veteranos sin borrar su historia."
+            )
+            val guideDone = listOf(
+                solvedLessons > 0,
+                progression.companyPrepared,
+                campaign != null,
+                progression.historicalProfiles.isNotEmpty() || progression.nextRecruitNumber > 1
+            )
+            AjedrezCard(highlighted = !activeCampaign && !progression.companyPrepared) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Primeros pasos en el cuartel",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
+                        color = MedievalColors.Cream
+                    )
+                    AjedrezSecondaryButton(
+                        text = if (showGuide) "Ocultar guía" else "Ver guía",
+                        onClick = { showGuide = !showGuide },
+                        modifier = Modifier.testTag("barracks_toggle_guide")
+                    )
+                }
+                if (showGuide) {
+                    Text(
+                        text = "El cuartel guarda la memoria de $kingdom.name. Entrena sin coste, " +
+                            "consigue recursos y decide cuándo gastarlos.",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = MedievalSerif,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = MedievalColors.Subtext
+                    )
+                    guideSteps.forEachIndexed { index, (title, detail) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            ElegantGlyph(
+                                glyph = if (guideDone[index]) "✓" else "${index + 1}",
+                                size = 16.dp,
+                                tint = if (guideDone[index]) MedievalColors.Gold else MedievalColors.Subtext
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (guideDone[index]) MedievalColors.GoldLight else MedievalColors.Cream
+                                )
+                                Text(
+                                    text = detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MedievalColors.Subtext
+                                )
+                            }
+                        }
+                    }
+                }
+                when {
+                    activeCampaign -> {
+                        StatusPill(text = "Expedición activa", highlighted = true)
+                        Text(
+                            text = "Los recursos están reservados hasta cerrar la expedición. " +
+                                "Puedes seguir entrenando en la Academia sin gastar.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Gold
+                        )
+                    }
+                    canPrepare -> {
+                        StatusPill(text = "Siguiente paso recomendado", highlighted = true)
+                        Text(
+                            text = "Prepara la compañía (${catalog.companyPreparationCost.describe()}) " +
+                                "para poder salir de expedición.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Cream
+                        )
+                        AjedrezPrimaryButton(
+                            text = "Preparar compañía",
+                            onClick = { pendingPrepare = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("barracks_guide_prepare")
+                        )
+                    }
+                    !progression.companyPrepared -> {
+                        StatusPill(text = "Faltan provisiones", highlighted = true)
+                        Text(
+                            text = "Necesitas ${catalog.companyPreparationCost.describe()} para preparar la " +
+                                "compañía. Resuelve una lección de la Academia para conseguirlas.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Cream
+                        )
+                        if (nextLesson != null) {
+                            AjedrezPrimaryButton(
+                                text = "Ir a la siguiente lección",
+                                onClick = { onOpenTraining(nextLesson.id) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("barracks_guide_training")
+                            )
+                        }
+                    }
+                    progression.companyPrepared && onOpenCampaign != null -> {
+                        StatusPill(text = "Compañía lista para partir", highlighted = true)
+                        Text(
+                            text = "La compañía ya está preparada. Entra en la Campaña para iniciar " +
+                                "la expedición por los cuatro capítulos de Eryndor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Cream
+                        )
+                        AjedrezPrimaryButton(
+                            text = "Ir a la Campaña",
+                            onClick = onOpenCampaign,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("barracks_guide_campaign")
+                        )
+                    }
+                    nextLesson != null -> {
+                        StatusPill(text = "Siguiente paso recomendado", highlighted = true)
+                        val nextIndex = TrainingCatalog.indexOf(nextLesson.id) + 1
+                        Text(
+                            text = "Lección $nextIndex de $totalLessons: ${nextLesson.title}. " +
+                                "Cada desafío concede +${catalog.trainingReward.gold} oro, " +
+                                "+${catalog.trainingReward.supplies} provisión y " +
+                                "+${catalog.trainingReward.knowledge} conocimiento.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Cream
+                        )
+                        AjedrezPrimaryButton(
+                            text = "Continuar la Academia",
+                            onClick = { onOpenTraining(nextLesson.id) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("barracks_guide_training")
+                        )
+                    }
+                    canRecruit -> {
+                        StatusPill(text = "Compañía lista", highlighted = true)
+                        Text(
+                            text = "La ruta está completada. Puedes entrenar para acumular recursos, " +
+                                "preparar especializaciones o reclutar un sucesor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Cream
+                        )
+                    }
+                    else -> {
+                        StatusPill(text = "Compañía lista", highlighted = true)
+                        Text(
+                            text = "Entrena en la Academia para conseguir recursos antes de " +
+                                "reclutar o especializar a tus soldados.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MedievalColors.Cream
+                        )
+                    }
+                }
+            }
+
             BarracksSectionTitle(title = "Preparación")
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 MedievalMenuRow(
                     title = "Reclutar sucesor",
-                    subtitle = if (activeCampaign) null else "Coste: ${catalog.recruitCost.describe()}",
+                    subtitle = when {
+                        activeCampaign -> "Bloqueado durante una expedición activa"
+                        !canRecruit -> "Saldo insuficiente: ${catalog.recruitCost.describe()}"
+                        else -> "Coste: ${catalog.recruitCost.describe()}"
+                    },
                     leadingGlyph = "♛",
                     locked = activeCampaign,
-                    onClick = { showRecruitSection = !showRecruitSection }
+                    onClick = { if (!activeCampaign) showRecruitSection = !showRecruitSection }
                 )
 
                 if (showRecruitSection && !activeCampaign) {
@@ -192,8 +378,13 @@ fun BarracksScreen(
                             AjedrezCard {
                                 SoldierSummary(soldier = soldier)
                                 AjedrezSecondaryButton(
-                                    text = "Reclutar sucesor (${catalog.recruitCost.describe()})",
-                                    onClick = { onRecruitSuccessor(soldier.id) },
+                                    text = if (canRecruit) {
+                                        "Reclutar sucesor (${catalog.recruitCost.describe()})"
+                                    } else {
+                                        "Saldo insuficiente (${catalog.recruitCost.describe()})"
+                                    },
+                                    onClick = { pendingRecruitId = soldier.id },
+                                    enabled = canRecruit,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("recruit_successor_${soldier.id}")
@@ -206,22 +397,27 @@ fun BarracksScreen(
                 MedievalMenuRow(
                     title = "Preparar compañía",
                     subtitle = when {
-                        progression.companyPrepared && !activeCampaign -> "Ya está preparada para partir"
-                        activeCampaign -> null
+                        activeCampaign -> "Bloqueado durante una expedición activa"
+                        progression.companyPrepared -> "Ya está preparada para partir"
+                        !canPrepare -> "Faltan recursos: ${catalog.companyPreparationCost.describe()}"
                         else -> "Coste: ${catalog.companyPreparationCost.describe()}"
                     },
                     leadingGlyph = "⛺",
-                    locked = activeCampaign || progression.companyPrepared,
-                    onClick = onPrepareCompany,
+                    locked = activeCampaign || progression.companyPrepared || !canPrepare,
+                    onClick = { if (canPrepare) pendingPrepare = true },
                     modifier = Modifier.testTag("barracks_prepare_company")
                 )
 
                 MedievalMenuRow(
                     title = "Especialización",
-                    subtitle = if (activeCampaign) null else "Coste: ${catalog.specializationCost.describe()}",
+                    subtitle = if (activeCampaign) {
+                        "Bloqueado durante una expedición activa"
+                    } else {
+                        "Coste: ${catalog.specializationCost.describe()}"
+                    },
                     leadingGlyph = "⚔",
                     locked = activeCampaign,
-                    onClick = { showSpecSection = !showSpecSection }
+                    onClick = { if (!activeCampaign) showSpecSection = !showSpecSection }
                 )
 
                 if (showSpecSection && !activeCampaign && specializationSoldier != null) {
@@ -262,7 +458,10 @@ fun BarracksScreen(
                                     } else {
                                         "${specialization.displayName} · ${catalog.specializationCost.describe()}"
                                     },
-                                    onClick = { onPurchaseSpecialization(specializationSoldier.id, specialization) },
+                                    onClick = {
+                                        pendingSpecSoldierId = specializationSoldier.id
+                                        pendingSpecId = specialization.id
+                                    },
                                     enabled = currentSpec != specialization,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -507,6 +706,101 @@ fun BarracksScreen(
             }
 
             Spacer(Modifier.height(spacing.lg))
+        }
+    }
+
+    pendingRecruitId?.let { soldierId ->
+        val soldier = kingdom.soldierById(soldierId)
+        AlertDialog(
+            onDismissRequest = { pendingRecruitId = null },
+            modifier = Modifier.testTag("barracks_confirm_recruit"),
+            title = { Text("Reclutar sucesor") },
+            text = {
+                Text(
+                    "Se archivará la biografía de ${soldier?.name ?: soldierId} en la memoria del ejército " +
+                        "y ocupará su casilla ${soldier?.startingSquare?.uppercase() ?: ""} un nuevo soldado " +
+                        "con ID propio. Coste: ${catalog.recruitCost.describe()}."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRecruitId = null
+                        onRecruitSuccessor(soldierId)
+                    },
+                    modifier = Modifier.testTag("barracks_confirm_recruit_yes")
+                ) { Text("Reclutar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRecruitId = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (pendingPrepare) {
+        AlertDialog(
+            onDismissRequest = { pendingPrepare = false },
+            modifier = Modifier.testTag("barracks_confirm_prepare"),
+            title = { Text("Preparar la próxima compañía") },
+            text = {
+                Text(
+                    "Se descontarán ${catalog.companyPreparationCost.describe()} del cuartel. " +
+                        "Con la compañía preparada podrás iniciar o continuar una expedición."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingPrepare = false
+                        onPrepareCompany()
+                    },
+                    modifier = Modifier.testTag("barracks_confirm_prepare_yes")
+                ) { Text("Preparar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPrepare = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (pendingSpecSoldierId != null && pendingSpecId != null) {
+        val soldier = kingdom.soldierById(pendingSpecSoldierId!!)
+        val specialization = SoldierSpecialization.fromId(pendingSpecId!!)
+        if (soldier != null && specialization != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    pendingSpecSoldierId = null
+                    pendingSpecId = null
+                },
+                modifier = Modifier.testTag("barracks_confirm_specialization"),
+                title = { Text("Especializar a ${soldier.name}") },
+                text = {
+                    Text(
+                        "Se registrará ${specialization.displayName} (${specialization.description}) " +
+                            "como memoria del ejército. Coste: ${catalog.specializationCost.describe()}. " +
+                            "No altera reglas ni ventajas de combate."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val soldierId = pendingSpecSoldierId
+                            pendingSpecSoldierId = null
+                            pendingSpecId = null
+                            if (soldierId != null) {
+                                onPurchaseSpecialization(soldierId, specialization)
+                            }
+                        },
+                        modifier = Modifier.testTag("barracks_confirm_specialization_yes")
+                    ) { Text("Especializar") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        pendingSpecSoldierId = null
+                        pendingSpecId = null
+                    }) { Text("Cancelar") }
+                }
+            )
         }
     }
 }

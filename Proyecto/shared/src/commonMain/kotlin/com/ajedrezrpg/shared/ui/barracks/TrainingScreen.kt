@@ -58,12 +58,13 @@ import com.ajedrezrpg.shared.domain.chess.Position
 import com.ajedrezrpg.shared.domain.chess.Side
 import com.ajedrezrpg.shared.domain.chess.Square
 import com.ajedrezrpg.shared.domain.progression.ArmyProgression
+import com.ajedrezrpg.shared.domain.progression.ProgressionCatalog
 import com.ajedrezrpg.shared.domain.progression.TrainingCatalog
 import com.ajedrezrpg.shared.domain.progression.TrainingProblem
 import com.ajedrezrpg.shared.ui.board.spriteSpecForPiece
 import kotlinx.coroutines.delay
 
-private const val TRAINING_AUTO_ADVANCE_MS = 2800L
+private const val TRAINING_AUTO_ADVANCE_MS = 4200L
 
 @Composable
 fun TrainingScreen(
@@ -72,7 +73,8 @@ fun TrainingScreen(
     progression: ArmyProgression?,
     onSolve: (String, Move) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    catalog: ProgressionCatalog = ProgressionCatalog()
 ) {
     val spacing = LocalSpacing.current
     var currentProblemId by rememberSaveable(problemId) { mutableStateOf(problemId) }
@@ -121,6 +123,8 @@ fun TrainingScreen(
     var pendingPromotionTo by rememberSaveable(currentProblemId) { mutableStateOf<String?>(null) }
     var localMessage by rememberSaveable(currentProblemId) { mutableStateOf<String?>(null) }
     var showHint by rememberSaveable(currentProblemId) { mutableStateOf(false) }
+    var showQuickGuide by rememberSaveable(currentProblemId) { mutableStateOf(false) }
+    var attemptCount by rememberSaveable(currentProblemId) { mutableStateOf(0) }
     var pendingSolutionId by rememberSaveable { mutableStateOf<String?>(null) }
     var successVisible by rememberSaveable(currentProblemId) { mutableStateOf(false) }
 
@@ -142,6 +146,8 @@ fun TrainingScreen(
         pendingPromotionTo = null
         localMessage = null
         showHint = false
+        showQuickGuide = false
+        attemptCount = 0
         pendingSolutionId = null
         successVisible = false
         currentProblemId = id
@@ -162,7 +168,8 @@ fun TrainingScreen(
         pendingPromotionFrom = null
         pendingPromotionTo = null
         showHint = true
-        localMessage = "La jugada ${move.uci} es legal, pero no resuelve este desafío. " +
+        attemptCount += 1
+        localMessage = "Intento $attemptCount: la jugada ${move.uci} es legal, pero no resuelve este desafío. " +
             "Pista: ${problem.hint}"
     }
 
@@ -230,6 +237,72 @@ fun TrainingScreen(
                     )
                 }
             }
+        }
+
+        val previousProblem = TrainingCatalog.previousProblem(currentProblemId)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            AjedrezSecondaryButton(
+                text = "← Anterior",
+                onClick = {
+                    previousProblem?.let { goToProblem(it.id) }
+                },
+                enabled = previousProblem != null,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("training_previous_lesson")
+            )
+            AjedrezSecondaryButton(
+                text = "Siguiente →",
+                onClick = { nextProblem?.let { goToProblem(it.id) } },
+                enabled = nextProblem != null,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("training_next_lesson")
+            )
+        }
+
+        AjedrezCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Guía rápida del desafío",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MedievalColors.Cream
+                )
+                AjedrezSecondaryButton(
+                    text = if (showQuickGuide) "Ocultar" else "¿Cómo jugar?",
+                    onClick = { showQuickGuide = !showQuickGuide },
+                    modifier = Modifier.testTag("training_toggle_guide")
+                )
+            }
+            if (showQuickGuide) {
+                val guideSteps = listOf(
+                    "1. Lee el objetivo y la idea clave antes de tocar el tablero.",
+                    "2. Toca una pieza blanca resaltada y después una casilla marcada en verde (destino) o rojo (captura).",
+                    "3. Si una jugada legal no resuelve el desafío, la pista se abre sola. Puedes ver la pista, reiniciar el intento o pedir la explicación al acertar.",
+                    "4. Acierta para ganar +${catalog.trainingReward.gold} oro, +${catalog.trainingReward.supplies} provisión y +${catalog.trainingReward.knowledge} conocimiento."
+                )
+                guideSteps.forEach { step ->
+                    Text(
+                        text = step,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MedievalColors.Subtext
+                    )
+                }
+            }
+            Text(
+                text = "Recompensa al acertar: +${catalog.trainingReward.gold} oro · " +
+                    "+${catalog.trainingReward.supplies} provisión · " +
+                    "+${catalog.trainingReward.knowledge} conocimiento",
+                style = MaterialTheme.typography.labelSmall,
+                color = MedievalColors.Gold
+            )
         }
 
         AjedrezCard(highlighted = true) {
@@ -404,7 +477,8 @@ fun TrainingScreen(
                 ) {
                     StatusPill(text = "¡Correcto!", highlighted = true)
                     Text(
-                        text = "Lección ${problemIndex + 1} superada",
+                        text = "Lección ${problemIndex + 1} superada" +
+                            if (attemptCount > 0) " · $attemptCount intento(s) fallido(s)" else " · a la primera",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -423,7 +497,7 @@ fun TrainingScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Avanzando automáticamente en unos segundos…",
+                        text = "Avanzando automáticamente en unos segundos; también puedes pulsar Siguiente ahora.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -453,6 +527,7 @@ fun TrainingScreen(
                 text = "Reiniciar intento",
                 onClick = {
                     clearAttempt()
+                    attemptCount = 0
                     if (!successVisible) showHint = false
                 },
                 enabled = !successVisible,

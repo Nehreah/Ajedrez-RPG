@@ -533,7 +533,7 @@ fun MatchBoardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     MatchFooterAction(
-                        glyph = "📖",
+                        glyph = "▤",
                         label = "Registro",
                         active = showJournal,
                         onClick = { showJournal = !showJournal }

@@ -42,7 +42,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
+import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
 import com.ajedrezrpg.shared.design.ElegantGlyph
 import com.ajedrezrpg.shared.design.ElegantIcon
 import com.ajedrezrpg.shared.design.HeroBannerHeader
@@ -57,6 +59,7 @@ import com.ajedrezrpg.shared.domain.army.KingdomProfile
 import com.ajedrezrpg.shared.domain.campaign.CampaignChapter
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
+import com.ajedrezrpg.shared.domain.campaign.CampaignStory
 import com.ajedrezrpg.shared.domain.progression.ArmyProgression
 import com.ajedrezrpg.shared.domain.progression.ProgressionCatalog
 import com.ajedrezrpg.shared.design.MedievalSerif
@@ -77,6 +80,8 @@ fun CampaignOverviewScreen(
     val spacing = LocalSpacing.current
     var confirmNewExpedition by remember { mutableStateOf(false) }
     var showRulesDialog by remember { mutableStateOf(false) }
+    var showLoreDialog by remember { mutableStateOf(false) }
+    var selectedChapter by remember { mutableStateOf<CampaignChapter?>(null) }
     val campaignActive = campaign != null && campaign.status == CampaignStatus.ACTIVE
 
     val aliveCount = campaign?.roster?.aliveCount ?: kingdom.soldiers.size
@@ -143,7 +148,7 @@ fun CampaignOverviewScreen(
                     null -> "Expedición en curso · Capítulo ${campaign.chapter.roman}"
                     else -> "Capítulo ${campaign.chapter.roman} · Resolución pendiente"
                 }
-                CampaignStatus.VICTORY -> "Campaña completada · 16 personajes conservados"
+                CampaignStatus.VICTORY -> "Campaña completada · $aliveCount soldados en pie · $prisonerCount prisioneros"
                 CampaignStatus.DEFEAT -> "Expedición derrotada · Lista para reiniciar"
                 CampaignStatus.WITHDRAWN -> "Expedición retirada · Lista para reiniciar"
                 null -> "Sin expedición activa · Listos para partir"
@@ -158,6 +163,60 @@ fun CampaignOverviewScreen(
                 color = MedievalColors.Gold,
                 modifier = Modifier.testTag("campaign_status_text")
             )
+
+            AjedrezCard {
+                Text(
+                    text = "Crónica de Eryndor",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = MedievalSerif,
+                        fontSize = 20.sp
+                    ),
+                    color = MedievalColors.Cream
+                )
+                Text(
+                    text = CampaignStory.CAMPAIGN_TAGLINE,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = MedievalSerif,
+                        fontStyle = FontStyle.Italic
+                    ),
+                    color = MedievalColors.Subtext
+                )
+                val activeChapter = campaign?.chapter
+                if (activeChapter != null) {
+                    val lore = CampaignStory.loreFor(activeChapter)
+                    Text(
+                        text = "Capítulo ${activeChapter.roman} · ${lore.leaderTitle}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MedievalColors.Gold
+                    )
+                    Text(
+                        text = lore.battlefield,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MedievalColors.Cream
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    AjedrezSecondaryButton(
+                        text = "Leer la crónica completa",
+                        onClick = { showLoreDialog = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("campaign_open_lore")
+                    )
+                    AjedrezSecondaryButton(
+                        text = "Briefing del capítulo",
+                        onClick = {
+                            selectedChapter = campaign?.chapter ?: CampaignChapter.CHAPTER_I
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("campaign_open_briefing")
+                    )
+                }
+            }
 
             if (progression != null && !progression.companyPrepared) {
                 AjedrezPrimaryButton(
@@ -202,13 +261,17 @@ fun CampaignOverviewScreen(
                 chapters.forEachIndexed { index, chapter ->
                     val completed = campaign?.completedChapters?.contains(chapter) == true
                     val isCurrent = campaign?.chapter == chapter && campaign.status == CampaignStatus.ACTIVE
-                    val locked = !completed && !isCurrent && (campaign == null && chapter.order > 1 || campaign != null && chapter.order > campaign.chapter.order)
+                    val locked = !completed && !isCurrent && (
+                        (campaign == null && chapter.order > 1) ||
+                            (campaign != null && chapter.order > campaign.chapter.order)
+                        )
                     ChapterTimelineRow(
                         chapter = chapter,
                         completed = completed,
                         isCurrent = isCurrent,
                         locked = locked,
-                        showConnector = index < chapters.lastIndex
+                        showConnector = index < chapters.lastIndex,
+                        onClick = { selectedChapter = chapter }
                     )
                 }
             }
@@ -232,7 +295,7 @@ fun CampaignOverviewScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button) {
-                            if (campaignActive) confirmNewExpedition = true else onStartCampaign()
+                            confirmNewExpedition = true
                         }
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                         .testTag("start_campaign"),
@@ -253,6 +316,101 @@ fun CampaignOverviewScreen(
 
             Spacer(Modifier.height(spacing.md))
         }
+    }
+
+    selectedChapter?.let { chapter ->
+        val lore = CampaignStory.loreFor(chapter)
+        val completed = campaign?.completedChapters?.contains(chapter) == true
+        AlertDialog(
+            onDismissRequest = { selectedChapter = null },
+            modifier = Modifier.testTag("campaign_chapter_briefing"),
+            title = {
+                Text("Capítulo ${chapter.roman} · ${chapter.title}")
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = lore.leaderTitle,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MedievalColors.Gold
+                    )
+                    Text(text = chapter.subtitle, style = MaterialTheme.typography.bodySmall)
+                    Text(text = "Rival: ${chapter.enemyLeaderName}", style = MaterialTheme.typography.bodySmall)
+                    Text(text = "Objetivo: ${chapter.objective}", style = MaterialTheme.typography.bodySmall)
+                    Text(text = "Cómo actúa: ${lore.conduct}", style = MaterialTheme.typography.bodySmall)
+                    Text(text = lore.battlefield, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = lore.lore,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontStyle = FontStyle.Italic
+                    )
+                    Text(
+                        text = when {
+                            completed -> "Estado: completado en esta expedición."
+                            campaign?.chapter == chapter && campaign.status == CampaignStatus.ACTIVE ->
+                                "Estado: capítulo en curso."
+                            campaign == null -> "Estado: disponible al iniciar la expedición."
+                            else -> "Estado: bloqueado hasta superar los capítulos anteriores."
+                        },
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedChapter = null }) {
+                    Text("Cerrar")
+                }
+            }
+        )
+    }
+
+    if (showLoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showLoreDialog = false },
+            modifier = Modifier.testTag("campaign_lore_dialog"),
+            title = { Text("Crónica de Eryndor") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = CampaignStory.CAMPAIGN_TAGLINE,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontStyle = FontStyle.Italic
+                    )
+                    CampaignStory.chapters.forEach { lore ->
+                        Text(
+                            text = "Capítulo ${lore.chapter.roman} · ${lore.chapter.title}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MedievalColors.Gold
+                        )
+                        Text(
+                            text = "${lore.leaderTitle} — ${lore.chapter.subtitle}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Objetivo: ${lore.chapter.objective}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Cómo actúa: ${lore.conduct}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = lore.lore,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontStyle = FontStyle.Italic
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLoreDialog = false }) {
+                    Text("Cerrar")
+                }
+            }
+        )
     }
 
     if (showRulesDialog) {
@@ -287,8 +445,8 @@ fun CampaignOverviewScreen(
             title = { Text("¿Iniciar una nueva expedición?") },
             text = {
                 Text(
-                    "Tienes una expedición en curso. Se reemplazará el guardado de campaña " +
-                        "y volverás al capítulo I con los 16 personajes."
+                    "Se reemplazará el guardado de campaña actual y volverás al capítulo I " +
+                        "con los 16 personajes de la compañía."
                 )
             },
             confirmButton = {
@@ -317,10 +475,16 @@ private fun ChapterTimelineRow(
     completed: Boolean,
     isCurrent: Boolean,
     locked: Boolean,
-    showConnector: Boolean
+    showConnector: Boolean,
+    onClick: () -> Unit = {}
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 2.dp)
+            .testTag("campaign_chapter_${chapter.id}"),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {

@@ -1,6 +1,9 @@
 package com.ajedrezrpg.shared.ui
 
+import com.ajedrezrpg.shared.data.InMemoryCampaignRepository
 import com.ajedrezrpg.shared.data.InMemoryKingdomRepository
+import com.ajedrezrpg.shared.data.InMemoryMatchRepository
+import com.ajedrezrpg.shared.data.InMemoryProgressionRepository
 import com.ajedrezrpg.shared.data.InMemoryPreferencesRepository
 import com.ajedrezrpg.shared.domain.FeatureFlags
 import com.ajedrezrpg.shared.domain.army.ArmorStyle
@@ -8,6 +11,7 @@ import com.ajedrezrpg.shared.domain.army.ArmyFactory
 import com.ajedrezrpg.shared.domain.army.SoldierAppearance
 import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
+import com.ajedrezrpg.shared.domain.progression.ProgressionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +54,54 @@ class BackupAndFlagsTest {
                 holder.state.value.kingdom?.soldierById(ArmyFactory.MARA_ID)?.name
             )
             assertEquals(35, holder.state.value.preferences.sfxVolume)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+
+    @Test
+    fun restaurarCopiaLimpiaPartidaCampanaYCuartelDelReinoAnterior(): Unit = runBlocking {
+        val sourceRepo = InMemoryKingdomRepository()
+        val sourcePrefs = InMemoryPreferencesRepository()
+        val targetRepo = InMemoryKingdomRepository()
+        val targetPrefs = InMemoryPreferencesRepository()
+        val campaignRepo = InMemoryCampaignRepository()
+        val matchRepo = InMemoryMatchRepository()
+        val progressionRepo = InMemoryProgressionRepository()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val source = AppStateHolder(sourceRepo, sourcePrefs, scope)
+            source.initialize()
+            source.selectSuggestedKingdomName("Solen")
+            source.quickCreateKingdom(SoldierOrder.ALBA)
+            val backup = source.exportBackupText()
+            assertNotNull(backup)
+
+            val target = AppStateHolder(
+                kingdomRepository = targetRepo,
+                preferencesRepository = targetPrefs,
+                scope = scope,
+                matchRepository = matchRepo,
+                campaignRepository = campaignRepo,
+                progressionRepository = progressionRepo
+            )
+            target.initialize()
+            target.selectSuggestedKingdomName("Nébrya")
+            target.quickCreateKingdom(SoldierOrder.ONICE)
+            target.openCampaignOverview()
+            target.startCampaign()
+            assertNotNull(target.state.value.campaign)
+            assertNotNull(campaignRepo.loadCampaign())
+
+            target.importBackupText(backup)
+            assertEquals("Solen", target.state.value.kingdom?.name)
+            assertEquals(null, target.state.value.campaign)
+            assertEquals(null, target.state.value.activeMatch)
+            assertEquals(null, campaignRepo.loadCampaign())
+            assertEquals(null, progressionRepo.loadProgression()?.historicalProfiles?.firstOrNull())
+            assertEquals(emptySet(), target.state.value.seenCampaignStoryIds)
+            assertNotNull(target.state.value.progression)
         } finally {
             scope.cancel()
         }

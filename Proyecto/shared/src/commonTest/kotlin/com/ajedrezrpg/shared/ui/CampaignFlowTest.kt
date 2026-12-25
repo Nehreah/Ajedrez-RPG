@@ -14,7 +14,6 @@ import com.ajedrezrpg.shared.domain.campaign.CampaignEngine
 import com.ajedrezrpg.shared.domain.campaign.CampaignRoster
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
-import com.ajedrezrpg.shared.domain.campaign.shouldAutoAdvanceCampaign
 import com.ajedrezrpg.shared.domain.chess.ChessRules
 import com.ajedrezrpg.shared.domain.chess.GameVariant
 import com.ajedrezrpg.shared.domain.chess.MatchScenario
@@ -29,7 +28,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -358,7 +356,7 @@ class CampaignFlowTest {
     }
 
     @Test
-    fun victoriaDeCapituloConSiguienteNivelSeAvanzaAutomaticamente() = runBlocking {
+    fun victoriaDeCapituloConSiguienteNivelEsperaAlJugador() = runBlocking {
         val kingdomRepo = InMemoryKingdomRepository(kingdom)
         val fullRoster = CampaignRoster.fromKingdom(kingdom)
         val survivors = CampaignRoster(
@@ -390,25 +388,35 @@ class CampaignFlowTest {
                 kingdomRepo = kingdomRepo,
                 campaignRepo = campaignRepo,
                 scope = scope,
-                evaluateAi = null,
-                campaignAutoAdvanceDelayMs = 0L
+                evaluateAi = null
             )
             holder.initialize()
             holder.confirmPendingResume()
             assertIs<AppRoute.CampaignBoard>(holder.state.value.route)
 
             holder.playCampaignMove(Move(Square.fromAlgebraic("d1"), Square.fromAlgebraic("d8")))
-            val next = withTimeout(2_000L) {
-                while (holder.state.value.campaign?.chapter != CampaignChapter.CHAPTER_II) {
-                    delay(1L)
-                }
-                holder.state.value.campaign
-            }
+            val cleared = holder.state.value.campaign
+            assertNotNull(cleared)
+            assertEquals(CampaignBattleResolution.CHAPTER_CLEARED, cleared.resolution)
+            assertEquals(CampaignChapter.CHAPTER_I, cleared.chapter)
+
+            // El interludio narrativo espera confirmación: no se salta la crónica de victoria.
+            delay(50L)
+            assertEquals(CampaignChapter.CHAPTER_I, holder.state.value.campaign?.chapter)
+            assertEquals(CampaignBattleResolution.CHAPTER_CLEARED, holder.state.value.campaign?.resolution)
+            assertEquals(cleared, campaignRepo.loadCampaign())
+
+            val introKey = "intro:${cleared.campaignId}:${cleared.activeBattle?.matchId}"
+            holder.markCampaignStorySeen(introKey)
+            assertTrue(introKey in holder.state.value.seenCampaignStoryIds)
+
+            holder.nextCampaignChapter()
+            val next = holder.state.value.campaign
             assertNotNull(next)
             assertEquals(CampaignChapter.CHAPTER_II, next.chapter)
             assertNull(next.resolution)
             assertEquals(CampaignStatus.ACTIVE, next.status)
-            assertEquals(7L, next.revision)
+            assertEquals(cleared.revision + 1L, next.revision)
             assertEquals(setOf("cap1_isolde"), next.prisoners)
             assertEquals(2, next.roster.aliveCount)
             assertTrue(CampaignEngine.validateState(next).isEmpty())
@@ -456,8 +464,7 @@ class CampaignFlowTest {
                 kingdomRepo = kingdomRepo,
                 campaignRepo = campaignRepo,
                 scope = scope,
-                evaluateAi = null,
-                campaignAutoAdvanceDelayMs = 0L
+                evaluateAi = null
             )
             holder.initialize()
             assertIs<AppRoute.Army>(holder.state.value.route)
@@ -469,13 +476,14 @@ class CampaignFlowTest {
 
             holder.confirmPendingResume()
             assertIs<AppRoute.CampaignBoard>(holder.state.value.route)
-            val next = withTimeout(2_000L) {
-                while (holder.state.value.campaign?.chapter != CampaignChapter.CHAPTER_II) {
-                    delay(1L)
-                }
-                holder.state.value.campaign
-            }
+            delay(50L)
+            assertEquals(cleared, holder.state.value.campaign)
+            assertEquals(cleared, campaignRepo.loadCampaign())
+
+            holder.nextCampaignChapter()
+            val next = holder.state.value.campaign
             assertNotNull(next)
+            assertEquals(CampaignChapter.CHAPTER_II, next.chapter)
             assertEquals(cleared.revision + 1L, next.revision)
             assertNull(next.resolution)
             assertEquals(next, campaignRepo.loadCampaign())
@@ -484,23 +492,11 @@ class CampaignFlowTest {
         }
     }
 
-    @Test
-    fun shouldAutoAdvanceCampaignSoloTrasVictoriaConSiguienteNivel() {
-        assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_I))
-        assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_II))
-        assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_III))
-        assertFalse(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_IV))
-        assertFalse(shouldAutoAdvanceCampaign(CampaignBattleResolution.EXPEDITION_COMPLETED, CampaignChapter.CHAPTER_IV))
-        assertFalse(shouldAutoAdvanceCampaign(CampaignBattleResolution.REPEAT_CHAPTER, CampaignChapter.CHAPTER_I))
-        assertFalse(shouldAutoAdvanceCampaign(null, CampaignChapter.CHAPTER_I))
-    }
-
     private fun newHolder(
         kingdomRepo: InMemoryKingdomRepository,
         campaignRepo: InMemoryCampaignRepository,
         scope: CoroutineScope,
-        evaluateAi: (suspend (CampaignAiRequest) -> CampaignAiResult?)? = { request -> immediateAi(request) },
-        campaignAutoAdvanceDelayMs: Long = 1_200L
+        evaluateAi: (suspend (CampaignAiRequest) -> CampaignAiResult?)? = { request -> immediateAi(request) }
     ) = AppStateHolder(
         kingdomRepository = kingdomRepo,
         preferencesRepository = InMemoryPreferencesRepository(),
@@ -508,8 +504,7 @@ class CampaignFlowTest {
         clockMs = { 10L },
         matchRepository = InMemoryMatchRepository(),
         campaignRepository = campaignRepo,
-        evaluateCampaignAi = evaluateAi ?: { error("No debe lanzarse la IA al abrir ni al elegir No.") },
-        campaignAutoAdvanceDelayMs = campaignAutoAdvanceDelayMs
+        evaluateCampaignAi = evaluateAi ?: { error("No debe lanzarse la IA al abrir ni al elegir No.") }
     )
 
     private fun immediateAi(request: CampaignAiRequest): CampaignAiResult? {
