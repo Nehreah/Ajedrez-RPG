@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalHexButton
@@ -49,6 +50,7 @@ import com.ajedrezrpg.shared.domain.chess.MatchScenario
 import com.ajedrezrpg.shared.domain.chess.MatchState
 import com.ajedrezrpg.shared.domain.chess.Position
 import com.ajedrezrpg.shared.domain.chess.Side
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @Composable
 fun MatchSetupScreen(
@@ -75,7 +77,8 @@ fun MatchSetupScreen(
         HeroBannerHeader(
             order = kingdom.order,
             onBack = onBack,
-            bannerHeight = 148.dp
+            bannerHeight = 178.dp,
+            hero = HeroScene.CAMPAIGN
         )
 
         Column(
@@ -88,7 +91,7 @@ fun MatchSetupScreen(
             Text(
                 text = "Jugar partida",
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontSize = 28.sp
                 ),
                 color = MedievalColors.Cream,
@@ -97,7 +100,7 @@ fun MatchSetupScreen(
             Text(
                 text = "${kingdom.name} · ${kingdom.order.displayName}",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Subtext,
@@ -144,7 +147,7 @@ fun MatchSetupScreen(
             AjedrezCard {
                 Text(
                     text = "Guardado automático",
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                     color = MedievalColors.Cream
                 )
                 Text(
@@ -224,7 +227,7 @@ private fun ActiveMatchCard(
                 )
                 Text(
                     text = match.scenario.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                     color = MedievalColors.Cream
                 )
                 Text(
@@ -278,7 +281,7 @@ private fun ScenarioCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = scenario.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                     color = MedievalColors.Cream
                 )
                 Text(

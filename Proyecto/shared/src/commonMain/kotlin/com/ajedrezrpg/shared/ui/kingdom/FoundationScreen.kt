@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalHexButton
@@ -39,6 +40,7 @@ import com.ajedrezrpg.shared.domain.army.ArmyFactory
 import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.army.SoldierSpriteSpec
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -65,7 +67,8 @@ fun FoundationScreen(
             rightActionLabel = "⚙",
             rightActionTag = "topbar_action",
             onRightAction = onOpenSettings,
-            bannerHeight = 165.dp
+            bannerHeight = 195.dp,
+            hero = HeroScene.TREE
         )
 
         Column(
@@ -78,7 +81,7 @@ fun FoundationScreen(
             Text(
                 text = "Ajedrez RPG",
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontSize = 30.sp
                 ),
                 color = MedievalColors.Cream,
@@ -87,7 +90,7 @@ fun FoundationScreen(
             Text(
                 text = "Fundación del reino · Sin conexión ni cuentas",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Subtext,
@@ -119,7 +122,7 @@ fun FoundationScreen(
                     ) {
                         Text(
                             text = "Funda tu reino y conoce a tus 16 soldados",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                             color = MedievalColors.Cream
                         )
                         Text(
@@ -167,7 +170,7 @@ fun FoundationScreen(
             AjedrezCard {
                 Text(
                     text = "Formación inicial de 16 soldados",
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                     color = MedievalColors.Cream
                 )
                 Text(

@@ -35,7 +35,11 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.ElegantGlyph
+import com.ajedrezrpg.shared.design.ElegantIcon
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
+import com.ajedrezrpg.shared.design.MedievalIcon
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalMenuRow
@@ -51,6 +55,7 @@ import com.ajedrezrpg.shared.domain.progression.ProgressionCatalog
 import com.ajedrezrpg.shared.domain.progression.SoldierSpecialization
 import com.ajedrezrpg.shared.domain.progression.TitleId
 import com.ajedrezrpg.shared.domain.progression.TrainingCatalog
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @Composable
 fun BarracksScreen(
@@ -88,7 +93,8 @@ fun BarracksScreen(
         HeroBannerHeader(
             order = kingdom.order,
             onBack = onBack,
-            bannerHeight = 152.dp
+            bannerHeight = 190.dp,
+            hero = HeroScene.BARRACKS
         )
 
         Column(
@@ -101,7 +107,7 @@ fun BarracksScreen(
             Text(
                 text = "Cuartel",
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontSize = 30.sp
                 ),
                 color = MedievalColors.Cream,
@@ -110,7 +116,7 @@ fun BarracksScreen(
             Text(
                 text = kingdom.name,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Subtext
@@ -123,22 +129,19 @@ fun BarracksScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "🪙 ${progression.resources.gold} Oro",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MedievalColors.Cream
+                BarracksResourceStat(
+                    icon = MedievalIcon.COIN,
+                    text = "${progression.resources.gold} Oro"
                 )
                 Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
-                Text(
-                    text = "🎒 ${progression.resources.supplies} Provisiones",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MedievalColors.Cream
+                BarracksResourceStat(
+                    icon = MedievalIcon.SATCHEL,
+                    text = "${progression.resources.supplies} Provisiones"
                 )
                 Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
-                Text(
-                    text = "📖 ${progression.resources.knowledge} Conocimiento",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MedievalColors.Cream
+                BarracksResourceStat(
+                    icon = MedievalIcon.BOOK,
+                    text = "${progression.resources.knowledge} Conocimiento"
                 )
             }
 
@@ -153,7 +156,7 @@ fun BarracksScreen(
                         "•  Cuartel abierto · Recursos disponibles"
                     },
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontStyle = FontStyle.Italic
                     ),
                     color = MedievalColors.Gold
@@ -339,8 +342,13 @@ fun BarracksScreen(
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "🪙  +${catalog.trainingReward.gold} oro · +${catalog.trainingReward.supplies} provisión · +${catalog.trainingReward.knowledge} conocimiento por desafío",
-                style = MaterialTheme.typography.bodySmall,
+                text = "Recompensa por desafío: +${catalog.trainingReward.gold} oro · " +
+                    "+${catalog.trainingReward.supplies} provisión · " +
+                    "+${catalog.trainingReward.knowledge} conocimiento",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = MedievalSerif,
+                    fontStyle = FontStyle.Italic
+                ),
                 color = MedievalColors.Subtext,
                 textAlign = TextAlign.Center
             )
@@ -375,14 +383,24 @@ fun BarracksScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(text = "📖", fontSize = 18.sp)
+                ElegantIcon(
+                    icon = MedievalIcon.BOOK,
+                    size = 19.dp,
+                    tint = MedievalColors.Gold
+                )
                 Text(
-                    text = "Memoria de la compañía  →",
+                    text = "Memoria de la compañía",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontStyle = FontStyle.Italic
                     ),
-                    color = MedievalColors.Gold
+                    color = MedievalColors.Gold,
+                    modifier = Modifier.weight(1f)
+                )
+                ElegantIcon(
+                    icon = MedievalIcon.ARROW_RIGHT,
+                    size = 17.dp,
+                    tint = MedievalColors.Gold
                 )
             }
 
@@ -505,7 +523,7 @@ private fun BarracksSectionTitle(title: String) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = FontFamily.Serif,
+                fontFamily = MedievalSerif,
                 fontSize = 21.sp
             ),
             color = MedievalColors.Cream
@@ -550,6 +568,24 @@ private fun SoldierSummary(
             text = soldier.bioNote,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun BarracksResourceStat(
+    icon: MedievalIcon,
+    text: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        ElegantIcon(icon = icon, size = 15.dp, tint = MedievalColors.Gold)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = MedievalSerif),
+            color = MedievalColors.Cream
         )
     }
 }

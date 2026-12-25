@@ -92,6 +92,15 @@ enum class CampaignBattleResolution {
 }
 
 /**
+ * Al superar un capítulo con siguiente nivel la campaña debe continuar sola hacia
+ * el siguiente capítulo; el cierre final y la repetición mantienen su decisión manual.
+ */
+fun shouldAutoAdvanceCampaign(
+    resolution: CampaignBattleResolution?,
+    chapter: CampaignChapter
+): Boolean = resolution == CampaignBattleResolution.CHAPTER_CLEARED && chapter.next != null
+
+/**
  * Un soldado dentro de la expedición. El ID y la casilla de origen son estables;
  * la clase puede cambiar por promoción y la baja es definitiva durante la expedición.
  */

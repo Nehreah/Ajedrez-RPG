@@ -10,11 +10,11 @@ import com.ajedrezrpg.shared.domain.campaign.CampaignAiRequest
 import com.ajedrezrpg.shared.domain.campaign.CampaignAiResult
 import com.ajedrezrpg.shared.domain.campaign.CampaignBattleResolution
 import com.ajedrezrpg.shared.domain.campaign.CampaignChapter
-import com.ajedrezrpg.shared.ui.campaign.shouldAutoAdvanceCampaign
 import com.ajedrezrpg.shared.domain.campaign.CampaignEngine
 import com.ajedrezrpg.shared.domain.campaign.CampaignRoster
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
+import com.ajedrezrpg.shared.domain.campaign.shouldAutoAdvanceCampaign
 import com.ajedrezrpg.shared.domain.chess.ChessRules
 import com.ajedrezrpg.shared.domain.chess.GameVariant
 import com.ajedrezrpg.shared.domain.chess.MatchScenario
@@ -27,7 +27,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -356,7 +358,134 @@ class CampaignFlowTest {
     }
 
     @Test
-    fun victoriaDeCapituloConSiguienteNivelSeAvanzaAutomaticamente() {
+    fun victoriaDeCapituloConSiguienteNivelSeAvanzaAutomaticamente() = runBlocking {
+        val kingdomRepo = InMemoryKingdomRepository(kingdom)
+        val fullRoster = CampaignRoster.fromKingdom(kingdom)
+        val survivors = CampaignRoster(
+            fullRoster.soldiers.map { soldier ->
+                if (soldier.soldierId in setOf("king_e1", "queen_d1")) soldier else soldier.copy(alive = false)
+            }
+        )
+        val battleI = MatchState(
+            matchId = "auto_clear",
+            scenario = MatchScenario.QUEEN_WITHOUT_CROWN,
+            variant = GameVariant.NO_ENEMY_KING,
+            initialFen = "3q4/8/8/8/8/8/8/3QK3 w - - 0 1",
+            initialWhiteIdsBySquare = mapOf("e1" to "king_e1", "d1" to "queen_d1"),
+            initialBlackIdsBySquare = mapOf("d8" to "cap1_isolde")
+        )
+        val nearClear = CampaignState(
+            campaignId = "campaign_auto_clear",
+            chapter = CampaignChapter.CHAPTER_I,
+            status = CampaignStatus.ACTIVE,
+            roster = survivors,
+            chapterStartRoster = fullRoster,
+            activeBattle = battleI,
+            revision = 5L
+        )
+        val campaignRepo = InMemoryCampaignRepository(nearClear)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val holder = newHolder(
+                kingdomRepo = kingdomRepo,
+                campaignRepo = campaignRepo,
+                scope = scope,
+                evaluateAi = null,
+                campaignAutoAdvanceDelayMs = 0L
+            )
+            holder.initialize()
+            holder.confirmPendingResume()
+            assertIs<AppRoute.CampaignBoard>(holder.state.value.route)
+
+            holder.playCampaignMove(Move(Square.fromAlgebraic("d1"), Square.fromAlgebraic("d8")))
+            val next = withTimeout(2_000L) {
+                while (holder.state.value.campaign?.chapter != CampaignChapter.CHAPTER_II) {
+                    delay(1L)
+                }
+                holder.state.value.campaign
+            }
+            assertNotNull(next)
+            assertEquals(CampaignChapter.CHAPTER_II, next.chapter)
+            assertNull(next.resolution)
+            assertEquals(CampaignStatus.ACTIVE, next.status)
+            assertEquals(7L, next.revision)
+            assertEquals(setOf("cap1_isolde"), next.prisoners)
+            assertEquals(2, next.roster.aliveCount)
+            assertTrue(CampaignEngine.validateState(next).isEmpty())
+            assertEquals(next, campaignRepo.loadCampaign())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun capituloSuperadoGuardadoNoAvanzaHastaConfirmarContinuar() = runBlocking {
+        val kingdomRepo = InMemoryKingdomRepository(kingdom)
+        val fullRoster = CampaignRoster.fromKingdom(kingdom)
+        val survivors = CampaignRoster(
+            fullRoster.soldiers.map { soldier ->
+                if (soldier.soldierId in setOf("king_e1", "queen_d1")) soldier else soldier.copy(alive = false)
+            }
+        )
+        val nearClear = CampaignState(
+            campaignId = "campaign_saved_clear",
+            chapter = CampaignChapter.CHAPTER_I,
+            status = CampaignStatus.ACTIVE,
+            roster = survivors,
+            chapterStartRoster = fullRoster,
+            activeBattle = MatchState(
+                matchId = "saved_clear",
+                scenario = MatchScenario.QUEEN_WITHOUT_CROWN,
+                variant = GameVariant.NO_ENEMY_KING,
+                initialFen = "3q4/8/8/8/8/8/8/3QK3 w - - 0 1",
+                initialWhiteIdsBySquare = mapOf("e1" to "king_e1", "d1" to "queen_d1"),
+                initialBlackIdsBySquare = mapOf("d8" to "cap1_isolde")
+            ),
+            revision = 5L
+        )
+        val cleared = CampaignEngine.applyLegalMove(
+            nearClear,
+            CampaignEngine.position(nearClear),
+            Move(Square.fromAlgebraic("d1"), Square.fromAlgebraic("d8"))
+        )
+        assertEquals(CampaignBattleResolution.CHAPTER_CLEARED, cleared.resolution)
+        val campaignRepo = InMemoryCampaignRepository(cleared)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val holder = newHolder(
+                kingdomRepo = kingdomRepo,
+                campaignRepo = campaignRepo,
+                scope = scope,
+                evaluateAi = null,
+                campaignAutoAdvanceDelayMs = 0L
+            )
+            holder.initialize()
+            assertIs<AppRoute.Army>(holder.state.value.route)
+            assertIs<PendingResume.Campaign>(holder.state.value.pendingResume)
+            delay(50L)
+            assertEquals(AppRoute.Army, holder.state.value.route)
+            assertEquals(cleared, holder.state.value.campaign)
+            assertEquals(cleared, campaignRepo.loadCampaign())
+
+            holder.confirmPendingResume()
+            assertIs<AppRoute.CampaignBoard>(holder.state.value.route)
+            val next = withTimeout(2_000L) {
+                while (holder.state.value.campaign?.chapter != CampaignChapter.CHAPTER_II) {
+                    delay(1L)
+                }
+                holder.state.value.campaign
+            }
+            assertNotNull(next)
+            assertEquals(cleared.revision + 1L, next.revision)
+            assertNull(next.resolution)
+            assertEquals(next, campaignRepo.loadCampaign())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun shouldAutoAdvanceCampaignSoloTrasVictoriaConSiguienteNivel() {
         assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_I))
         assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_II))
         assertTrue(shouldAutoAdvanceCampaign(CampaignBattleResolution.CHAPTER_CLEARED, CampaignChapter.CHAPTER_III))
@@ -370,7 +499,8 @@ class CampaignFlowTest {
         kingdomRepo: InMemoryKingdomRepository,
         campaignRepo: InMemoryCampaignRepository,
         scope: CoroutineScope,
-        evaluateAi: (suspend (CampaignAiRequest) -> CampaignAiResult?)? = { request -> immediateAi(request) }
+        evaluateAi: (suspend (CampaignAiRequest) -> CampaignAiResult?)? = { request -> immediateAi(request) },
+        campaignAutoAdvanceDelayMs: Long = 1_200L
     ) = AppStateHolder(
         kingdomRepository = kingdomRepo,
         preferencesRepository = InMemoryPreferencesRepository(),
@@ -378,7 +508,8 @@ class CampaignFlowTest {
         clockMs = { 10L },
         matchRepository = InMemoryMatchRepository(),
         campaignRepository = campaignRepo,
-        evaluateCampaignAi = evaluateAi ?: { error("No debe lanzarse la IA al abrir ni al elegir No.") }
+        evaluateCampaignAi = evaluateAi ?: { error("No debe lanzarse la IA al abrir ni al elegir No.") },
+        campaignAutoAdvanceDelayMs = campaignAutoAdvanceDelayMs
     )
 
     private fun immediateAi(request: CampaignAiRequest): CampaignAiResult? {

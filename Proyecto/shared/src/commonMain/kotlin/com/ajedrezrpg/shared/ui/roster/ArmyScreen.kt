@@ -1,6 +1,9 @@
 package com.ajedrezrpg.shared.ui.roster
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -30,8 +36,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ajedrezrpg.shared.design.FounderFace
+import com.ajedrezrpg.shared.design.CircularFounderPortrait
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalHexButton
@@ -42,6 +49,7 @@ import com.ajedrezrpg.shared.design.SoldierPortrait
 import com.ajedrezrpg.shared.design.UnitImage
 import com.ajedrezrpg.shared.design.hasFounderFace
 import com.ajedrezrpg.shared.domain.army.KingdomProfile
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 /**
  * Hub principal del Reino (pantalla inicial tras fundar el reino).
@@ -77,7 +85,8 @@ fun ArmyScreen(
             rightActionLabel = "⚙",
             rightActionTag = "topbar_action",
             onRightAction = onOpenSettings,
-            bannerHeight = 188.dp
+            bannerHeight = 230.dp,
+            hero = HeroScene.TREE
         )
 
         Column(
@@ -96,7 +105,7 @@ fun ArmyScreen(
                     Text(
                         text = kingdom.name,
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = MedievalSerif,
                             fontSize = 30.sp
                         ),
                         color = MedievalColors.Cream,
@@ -115,7 +124,7 @@ fun ArmyScreen(
                         Text(
                             text = "Cambiar",
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = MedievalSerif,
                                 fontStyle = FontStyle.Italic
                             ),
                             color = MedievalColors.Gold,
@@ -173,7 +182,7 @@ fun ArmyScreen(
                 Text(
                     text = "Mi compañía",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontSize = 22.sp
                     ),
                     color = MedievalColors.Cream,
@@ -182,7 +191,7 @@ fun ArmyScreen(
                 Text(
                     text = "Ver ejército →",
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontStyle = FontStyle.Italic
                     ),
                     color = MedievalColors.Gold,
@@ -194,28 +203,30 @@ fun ArmyScreen(
                 )
             }
 
+            val cardShape = RoundedCornerShape(14.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .shadow(5.dp, cardShape)
+                    .clip(cardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF1E352A), Color(0xFF11221A))
+                        )
+                    )
+                    .border(1.dp, MedievalColors.CardBorder, cardShape)
                     .clickable(role = Role.Button) { onOpenSoldierDetail(selectedSoldier.id) }
-                    .padding(vertical = 4.dp)
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
                     .testTag("open_soldier_detail"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (hasFounderFace(selectedSoldier.id)) {
-                    FounderFace(selectedSoldier, 88.dp)
-                } else {
-                    SoldierPortrait(
-                        spec = selectedSoldier.spriteSpecFor(kingdom.order),
-                        soldierId = selectedSoldier.id,
-                        size = 88.dp,
-                        isLightSquare = false,
-                        selected = true,
-                        contentDescription = selectedSoldier.name
-                    )
-                }
+                CircularFounderPortrait(
+                    soldier = selectedSoldier,
+                    order = kingdom.order,
+                    size = 88.dp,
+                    selected = true
+                )
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -228,23 +239,24 @@ fun ArmyScreen(
                         Text(
                             text = selectedSoldier.name,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 22.sp
+                                fontFamily = MedievalSerif,
+                                fontSize = 23.sp
                             ),
                             color = MedievalColors.Cream,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MedievalColors.GoldMuted)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color(0xFF253B30))
+                                .border(1.dp, MedievalColors.GoldMuted, RoundedCornerShape(5.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = selectedSoldier.startingSquare.uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MedievalColors.Cream,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                color = MedievalColors.Cream
                             )
                         }
                     }
@@ -253,13 +265,13 @@ fun ArmyScreen(
                             append(selectedSoldier.baseClass.chessName)
                             if (selectedSoldier.isReferenceCharacter) append(" · Fundadora")
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = MedievalSerif),
                         color = MedievalColors.Subtext
                     )
                     Text(
                         text = "Editar soldado →",
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = MedievalSerif,
                             fontStyle = FontStyle.Italic
                         ),
                         color = MedievalColors.Gold
@@ -267,14 +279,22 @@ fun ArmyScreen(
                 }
 
                 Box(
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier
+                        .size(66.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color(0xFF2D493A), Color(0xFF13241C))
+                            )
+                        )
+                        .border(1.dp, MedievalColors.GoldMuted.copy(alpha = 0.7f), RoundedCornerShape(11.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     UnitImage(
                         spec = selectedSoldier.spriteSpecFor(kingdom.order),
                         id = selectedSoldier.id,
                         label = null,
-                        modifier = Modifier.size(60.dp)
+                        modifier = Modifier.size(58.dp)
                     )
                 }
             }

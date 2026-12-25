@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.BottomSelectionBar
 import com.ajedrezrpg.shared.design.CircularFounderPortrait
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
+import com.ajedrezrpg.shared.design.LaurelTitle
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.OrnamentalDivider
@@ -34,6 +36,7 @@ import com.ajedrezrpg.shared.domain.army.KingdomProfile
 import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.army.SoldierProfile
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 /**
  * Pantalla "Mi compañía": vista de registro completa de los 16 soldados agrupados en
@@ -72,7 +75,8 @@ fun CompanyScreen(
             HeroBannerHeader(
                 order = kingdom.order,
                 onBack = onBack,
-                bannerHeight = 148.dp
+                bannerHeight = 180.dp,
+                hero = HeroScene.COMPANY
             )
 
             Column(
@@ -82,19 +86,11 @@ fun CompanyScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
-                Text(
-                    text = "❧  Mi compañía  ❧",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 28.sp
-                    ),
-                    color = MedievalColors.Cream,
-                    textAlign = TextAlign.Center
-                )
+                LaurelTitle(text = "Mi compañía", fontSize = 28)
                 Text(
                     text = "${kingdom.order.displayName} · ${kingdom.soldiers.size} soldados",
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontStyle = FontStyle.Italic
                     ),
                     color = MedievalColors.Subtext,
@@ -203,7 +199,7 @@ private fun PortraitGroupGrid(
                         Text(
                             text = "${soldier.name} · ${soldier.startingSquare.uppercase()}",
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = FontFamily.Serif
+                                fontFamily = MedievalSerif
                             ),
                             color = if (selected) MedievalColors.Gold else MedievalColors.Cream,
                             maxLines = 1,
@@ -214,7 +210,7 @@ private fun PortraitGroupGrid(
                             Text(
                                 text = soldier.baseClass.chessName,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = MedievalSerif,
                                     fontStyle = FontStyle.Italic
                                 ),
                                 color = MedievalColors.Subtext,

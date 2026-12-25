@@ -38,8 +38,12 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
+import com.ajedrezrpg.shared.design.ElegantIcon
 import com.ajedrezrpg.shared.design.FounderFace
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
+import com.ajedrezrpg.shared.design.LaurelTitle
+import com.ajedrezrpg.shared.design.MedievalIcon
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalHexButton
@@ -49,6 +53,7 @@ import com.ajedrezrpg.shared.design.hasFounderFace
 import com.ajedrezrpg.shared.domain.army.ArmyFactory
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.army.SoldierProfile
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 /**
  * Perfil individual de un soldado: identidad, rasgos, origen, emblema, biografía,
@@ -82,7 +87,8 @@ fun SoldierDetailScreen(
             rightActionLabel = "✎",
             rightActionTag = "edit_name_icon",
             onRightAction = { editingName = !editingName },
-            bannerHeight = 132.dp
+            bannerHeight = 152.dp,
+            hero = HeroScene.COMPANY
         )
 
         Column(
@@ -115,34 +121,26 @@ fun SoldierDetailScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = "❧ ${soldier.name} ❧",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 28.sp
-                        ),
-                        color = MedievalColors.Cream,
-                        textAlign = TextAlign.Center
-                    )
+                    LaurelTitle(text = soldier.name, fontSize = 28)
                     Text(
                         text = "${soldier.baseClass.soldierTitle} · ${soldier.startingSquare.uppercase()}",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = MedievalSerif,
                             fontStyle = FontStyle.Italic
                         ),
                         color = MedievalColors.Subtext,
                         textAlign = TextAlign.Center
                     )
-                    Text(
-                        text = if (soldier.isReferenceCharacter) "★" else "♛",
-                        fontSize = 22.sp,
-                        color = MedievalColors.Gold
+                    ElegantIcon(
+                        icon = if (soldier.isReferenceCharacter) MedievalIcon.STAR else MedievalIcon.CROWN,
+                        size = 22.dp,
+                        tint = MedievalColors.Gold
                     )
                     if (soldier.traits.isNotEmpty()) {
                         Text(
                             text = soldier.traits.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = MedievalSerif,
                                 fontStyle = FontStyle.Italic
                             ),
                             color = MedievalColors.Subtext,
@@ -167,7 +165,7 @@ fun SoldierDetailScreen(
             Text(
                 text = soldier.bioNote,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Cream.copy(alpha = 0.9f),
@@ -217,27 +215,30 @@ fun SoldierDetailScreen(
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MedievalColors.GoldMuted)
                 ) {
-                    Text(
-                        text = "✎  Editar nombre",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = FontFamily.Serif
-                        ),
-                        color = MedievalColors.Cream,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-                    )
+                    ) {
+                        ElegantIcon(
+                            icon = MedievalIcon.EDIT,
+                            size = 17.dp,
+                            tint = MedievalColors.Gold
+                        )
+                        Text(
+                            text = "Editar nombre",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = MedievalSerif
+                            ),
+                            color = MedievalColors.Cream
+                        )
+                    }
                 }
             }
 
             OrnamentalDivider()
 
-            Text(
-                text = "❧  Equipo  ❧",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 22.sp
-                ),
-                color = MedievalColors.Cream
-            )
+            LaurelTitle(text = "Equipo", fontSize = 22)
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -264,7 +265,7 @@ fun SoldierDetailScreen(
             Text(
                 text = "Uniforme de ${armorStyle.displayName.lowercase()}",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Subtext
@@ -299,7 +300,7 @@ private fun InfoBadgePair(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Serif
+                    fontFamily = MedievalSerif
                 ),
                 color = MedievalColors.RibbonText,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -308,7 +309,7 @@ private fun InfoBadgePair(
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = FontFamily.Serif
+                fontFamily = MedievalSerif
             ),
             color = MedievalColors.Cream
         )

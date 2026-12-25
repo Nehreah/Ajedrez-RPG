@@ -194,7 +194,7 @@
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="downloads/ajedrez-rpg-debug.apk" download>
-          Descargar APK de prueba (0.8.4-2.5d-preview)
+          Descargar APK de prueba (0.8.5-2.5d-preview)
         </a>
         <a class="btn btn-secondary" href="https://github.com/Nehreah/Ajedrez-RPG">
           Ver código en GitHub
@@ -204,8 +204,8 @@
         </a>
       </div>
       <p class="meta">
-        Archivo de prueba (debug, ~20 MB, sin firma de publicación). Más adelante se publicará la versión firmada.<br>
-        SHA-256: <code>023e134779ac8e3970d32455baa955393af747134295e0d014fbf5ae638c6f4e</code>
+        Archivo de prueba (debug, ~27 MB, sin firma de publicación). Más adelante se publicará la versión firmada.<br>
+        SHA-256: <code>7d2cdece39504b3a841e7e4929d18fe4b58ffca0da3552ea1e9d943fa33dee3d</code>
       </p>
     </header>
 
@@ -249,8 +249,12 @@
           <p>Volúmenes independientes para efectos y música con pausa automática en segundo plano, más exportación e importación validada de copias mediante el selector de Android (SAF).</p>
         </div>
         <div class="card">
+          <h3>Interfaz medieval premium</h3>
+          <p>Fondos de bosque con viñeta, estandartes pixel-art, tipografía serif <em>Cormorant Garamond</em> / <em>EB Garamond</em> (OFL), divisores con rombo y laureles, botones hexagonales de bronce con bisel, cintas de pergamino, iconos vectoriales propios y retratos circulares con doble aro dorado.</p>
+        </div>
+        <div class="card">
           <h3>Arte 2.5D sin motor 3D</h3>
-          <p>Sprites pixel art de 64 × 64 con luz direccional, sombra proyectada, peana con relieve, paletas por orden y animaciones de movimiento/ataque propias de cada pieza (con pieza capturada y destellos de captura/jaque) que respetan el modo de movimiento reducido.</p>
+          <p>Sprites pixel art de 64 × 64 con luz direccional, sombra proyectada, peana con relieve, paletas por orden y animaciones por fotograma continuo de movimiento/ataque propias de cada pieza (con pieza capturada y destellos de captura/jaque) que respetan el modo de movimiento reducido.</p>
         </div>
       </div>
     </section>
@@ -308,7 +312,8 @@
     <section>
       <h2>Estado del proyecto</h2>
       <ul>
-        <li><strong>Fases 0 a 9 + lote 2.5D (código):</strong> implementadas y verificadas en PC con <code>123/123</code> pruebas JVM, compilación debug correcta y <code>lintDebug</code> con 0 errores (21 avisos de versiones disponibles e iconos de lanzador).</li>
+        <li><strong>Fases 0 a 9 + lote 2.5D + interfaz 0.8.5 (código):</strong> implementadas y verificadas en PC con <code>125/125</code> pruebas JVM, compilación debug correcta y <code>lintDebug</code> con 0 errores (21 avisos de versiones disponibles e iconos de lanzador).</li>
+        <li><strong>Interfaz, animación y ritmo 0.8.5:</strong> renovación visual medieval completa, animaciones continuas a ~60 fps (420 ms de movimiento + 320 ms de ataque), pausa de respuesta rival de 780 ms y auto-avance de campaña cancelable de 1200 ms.</li>
         <li><strong>Pruebas pendientes en hardware real:</strong> migración Room <code>4 → 5</code> sobre datos existentes, exportación/importación SAF, duelo cercano en dos teléfonos, accesibilidad en <code>360/412/800 dp</code> y mediciones de rendimiento.</li>
         <li><strong>Fase 10:</strong> <strong>desactivada</strong> (<code>FeatureFlags.PHASE_10_ENABLED = false</code>) hasta reactivación manual por el usuario.</li>
       </ul>

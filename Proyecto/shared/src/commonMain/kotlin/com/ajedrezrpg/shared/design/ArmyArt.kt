@@ -3,6 +3,7 @@ package com.ajedrezrpg.shared.design
 import ajedrezrpg.shared.generated.resources.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -57,18 +58,18 @@ private fun AtlasTile(resource: DrawableResource, columns: Int, rows: Int, slot:
 }
 
 @Composable
-internal fun RealmBanner(order: SoldierOrder) {
+internal fun RealmBanner(order: SoldierOrder, modifier: Modifier = Modifier) {
     AtlasTile(Res.drawable.realm_views, 1, 4, order.row(), 3, null,
-        Modifier.fillMaxWidth().aspectRatio(5.2f).clip(RoundedCornerShape(10.dp)))
+        modifier.fillMaxWidth().aspectRatio(5.2f).clip(RoundedCornerShape(10.dp)))
 }
 
 @Composable
-internal fun FounderFace(soldier: SoldierProfile, size: Dp) {
+internal fun FounderFace(soldier: SoldierProfile, size: Dp, modifier: Modifier = Modifier) {
     val officer = officerIndex(soldier.id)
     val index = officer ?: founderIndex(soldier.id) ?: return
     val atlas = if (officer == null) Res.drawable.line_faces else Res.drawable.officer_faces
     AtlasTile(atlas, 4, 2, index, 6, "Retrato de ${soldier.name}",
-        Modifier.size(size).clip(RoundedCornerShape(10.dp)))
+        modifier.size(size).clip(CircleShape))
 }
 
 // Five poses between the two static endpoints. Keep this order in sync with march.cjs.

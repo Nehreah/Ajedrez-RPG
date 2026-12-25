@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalHexButton
@@ -35,6 +36,7 @@ import com.ajedrezrpg.shared.domain.army.ArmorStyle
 import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.army.SoldierSpriteSpec
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @Composable
 fun OrderSelectionScreen(
@@ -57,7 +59,8 @@ fun OrderSelectionScreen(
         HeroBannerHeader(
             order = selectedOrder,
             onBack = onBack,
-            bannerHeight = 148.dp
+            bannerHeight = 178.dp,
+            hero = HeroScene.TREE
         )
 
         Column(
@@ -70,7 +73,7 @@ fun OrderSelectionScreen(
             Text(
                 text = if (isInitialSetup) "Elige tu orden" else "Cambiar orden",
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontSize = 28.sp
                 ),
                 color = MedievalColors.Cream,
@@ -83,7 +86,7 @@ fun OrderSelectionScreen(
                     "Reino de $kingdomName · Los 16 ID y nombres se conservan"
                 },
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Subtext,
@@ -101,7 +104,7 @@ fun OrderSelectionScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = selectedOrder.displayName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                             color = MedievalColors.Cream
                         )
                         Text(

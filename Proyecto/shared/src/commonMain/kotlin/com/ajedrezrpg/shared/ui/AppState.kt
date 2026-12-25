@@ -21,6 +21,7 @@ import com.ajedrezrpg.shared.domain.campaign.CampaignEngine
 import com.ajedrezrpg.shared.domain.campaign.CampaignRepository
 import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
+import com.ajedrezrpg.shared.domain.campaign.shouldAutoAdvanceCampaign
 import com.ajedrezrpg.shared.domain.chess.AiEvaluationRequest
 import com.ajedrezrpg.shared.domain.chess.AiEvaluationResult
 import com.ajedrezrpg.shared.domain.chess.ChessRules
@@ -48,6 +49,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -122,6 +124,12 @@ private data class InitialLoad(
     val progression: ArmyProgression?
 )
 
+/** Espera mínima antes de responder para que la animación de la jugada se vea completa. */
+private const val AI_RESPONSE_DELAY_MS = 780L
+
+/** Margen para leer la victoria antes de abrir automáticamente el siguiente capítulo. */
+private const val CAMPAIGN_AUTO_ADVANCE_DELAY_MS = 1200L
+
 /**
  * Contenedor de estado de la aplicación con inyección manual de repositorios.
  * Toda mutación persistente pasa primero por el repositorio antes de confirmar
@@ -134,14 +142,17 @@ class AppStateHolder(
     private val clockMs: () -> Long = { 0L },
     private val matchRepository: MatchRepository = InMemoryMatchRepository(),
     private val evaluateAi: suspend (AiEvaluationRequest) -> AiEvaluationResult? = { request ->
+        delay(AI_RESPONSE_DELAY_MS)
         withContext(Dispatchers.Default) { SimpleChessAi.chooseMove(request) }
     },
     private val campaignRepository: CampaignRepository = InMemoryCampaignRepository(),
     private val evaluateCampaignAi: suspend (CampaignAiRequest) -> CampaignAiResult? = { request ->
+        delay(AI_RESPONSE_DELAY_MS)
         withContext(Dispatchers.Default) { CampaignAi.chooseMove(request) }
     },
     private val progressionRepository: ProgressionRepository = InMemoryProgressionRepository(),
-    private val progressionCatalog: ProgressionCatalog = ProgressionCatalog()
+    private val progressionCatalog: ProgressionCatalog = ProgressionCatalog(),
+    private val campaignAutoAdvanceDelayMs: Long = CAMPAIGN_AUTO_ADVANCE_DELAY_MS
 ) {
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -151,6 +162,7 @@ class AppStateHolder(
     private val progressionMutex = Mutex()
     private var aiJob: Job? = null
     private var campaignAiJob: Job? = null
+    private var campaignAutoAdvanceJob: Job? = null
     private var matchSequence: Long = 0L
     private var campaignSequence: Long = 0L
 
@@ -275,6 +287,7 @@ class AppStateHolder(
         if (current.kingdom == null) return
         when (val pending = current.pendingResume) {
             is PendingResume.Match -> {
+                cancelCampaignAutoAdvanceJob()
                 val match = current.activeMatch ?: return
                 if (match.matchId != pending.matchId) return
                 val position = runCatching { MatchEngine.position(match) }.getOrNull() ?: run {
@@ -327,6 +340,7 @@ class AppStateHolder(
                     )
                 }
                 scheduleCampaignAiIfNeeded(campaign)
+                scheduleCampaignAutoAdvanceIfNeeded(campaign)
             }
             null -> Unit
         }
@@ -958,6 +972,7 @@ class AppStateHolder(
         if (current.route == AppRoute.CampaignOverview) return
         if (current.route == AppRoute.CampaignBoard) {
             cancelCampaignAiJob()
+            cancelCampaignAutoAdvanceJob()
         }
         _state.update {
             it.copy(
@@ -988,6 +1003,7 @@ class AppStateHolder(
             return
         }
         cancelCampaignAiJob()
+        cancelCampaignAutoAdvanceJob()
         val campaign = runCatching {
             CampaignEngine.startCampaign(
                 kingdom = kingdom,
@@ -1065,6 +1081,7 @@ class AppStateHolder(
             )
         }
         scheduleCampaignAiIfNeeded(campaign)
+        scheduleCampaignAutoAdvanceIfNeeded(campaign)
     }
 
     fun playCampaignMove(move: Move) {
@@ -1132,7 +1149,10 @@ class AppStateHolder(
                 }
                 accepted = next
             }
-            accepted?.let { scheduleCampaignAiIfNeeded(it) }
+            accepted?.let {
+                scheduleCampaignAutoAdvanceIfNeeded(it)
+                scheduleCampaignAiIfNeeded(it)
+            }
         }
     }
 
@@ -1180,6 +1200,7 @@ class AppStateHolder(
                         errorMessage = null
                     )
                 }
+                scheduleCampaignAutoAdvanceIfNeeded(next)
             }
         }
     }
@@ -1293,6 +1314,7 @@ class AppStateHolder(
                     latest
                 }
             }
+            scheduleCampaignAutoAdvanceIfNeeded(next)
         }
     }
 
@@ -1301,6 +1323,7 @@ class AppStateHolder(
         val campaign = snapshot.campaign ?: return
         if (campaign.resolution != CampaignBattleResolution.CHAPTER_CLEARED) return
         cancelCampaignAiJob()
+        cancelCampaignAutoAdvanceJob()
         scope.launch {
             campaignMutex.withLock {
                 val latest = _state.value.campaign ?: return@withLock
@@ -1347,6 +1370,7 @@ class AppStateHolder(
         val campaign = snapshot.campaign ?: return
         if (campaign.resolution != CampaignBattleResolution.REPEAT_CHAPTER) return
         cancelCampaignAiJob()
+        cancelCampaignAutoAdvanceJob()
         scope.launch {
             campaignMutex.withLock {
                 val latest = _state.value.campaign ?: return@withLock
@@ -1456,6 +1480,31 @@ class AppStateHolder(
     private fun cancelCampaignAiJob() {
         campaignAiJob?.cancel()
         campaignAiJob = null
+    }
+
+    /**
+     * Programa el salto automático al siguiente capítulo cuando la victoria deja
+     * la campaña en `CHAPTER_CLEARED`. Vive en el contenedor de estado para no
+     * depender de la composición y sobrevivir a recomposiciones o cambios de pantalla.
+     */
+    private fun scheduleCampaignAutoAdvanceIfNeeded(campaign: CampaignState) {
+        cancelCampaignAutoAdvanceJob()
+        if (!shouldAutoAdvanceCampaign(campaign.resolution, campaign.chapter)) return
+        val campaignId = campaign.campaignId
+        val revision = campaign.revision
+        campaignAutoAdvanceJob = scope.launch {
+            delay(campaignAutoAdvanceDelayMs)
+            campaignAutoAdvanceJob = null
+            val latest = _state.value.campaign ?: return@launch
+            if (latest.campaignId != campaignId || latest.revision != revision) return@launch
+            if (!shouldAutoAdvanceCampaign(latest.resolution, latest.chapter)) return@launch
+            nextCampaignChapter()
+        }
+    }
+
+    private fun cancelCampaignAutoAdvanceJob() {
+        campaignAutoAdvanceJob?.cancel()
+        campaignAutoAdvanceJob = null
     }
 
     fun openBarracks() {
@@ -1769,6 +1818,7 @@ class AppStateHolder(
         }
         if (current.route == AppRoute.CampaignBoard) {
             cancelCampaignAiJob()
+            cancelCampaignAutoAdvanceJob()
         }
         _state.update {
             it.copy(
@@ -1784,7 +1834,10 @@ class AppStateHolder(
             _state.value.activeMatch?.let { scheduleAiIfNeeded(it) }
         }
         if (previous == AppRoute.CampaignBoard) {
-            _state.value.campaign?.let { scheduleCampaignAiIfNeeded(it) }
+            _state.value.campaign?.let {
+                scheduleCampaignAiIfNeeded(it)
+                scheduleCampaignAutoAdvanceIfNeeded(it)
+            }
         }
         return true
     }
@@ -1812,6 +1865,7 @@ class AppStateHolder(
     fun resetKingdom() {
         cancelAiJob()
         cancelCampaignAiJob()
+        cancelCampaignAutoAdvanceJob()
         scope.launch {
             runCatching {
                 kingdomRepository.clear()
@@ -1883,6 +1937,7 @@ class AppStateHolder(
                 val previousPrefs = _state.value.preferences
                 cancelAiJob()
                 cancelCampaignAiJob()
+                cancelCampaignAutoAdvanceJob()
                 scope.launch {
                     runCatching {
                         kingdomRepository.saveKingdom(snapshot.kingdom)

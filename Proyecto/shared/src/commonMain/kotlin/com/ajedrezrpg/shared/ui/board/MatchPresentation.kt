@@ -49,46 +49,52 @@ fun displayedRankLabels(boardFlipped: Boolean): List<String> =
 
 const val BOARD_MAX_SIZE_DP = 560f
 const val BOARD_RANK_GUTTER_DP = 22f
-const val BOARD_MOVE_ANIMATION_STEPS = 6
-const val BOARD_ATTACK_ANIMATION_STEPS = 6
-const val BOARD_ANIMATION_TICK_MS = 32L
+const val BOARD_MOVE_ANIMATION_MS = 420L
+const val BOARD_ATTACK_ANIMATION_MS = 320L
+const val BOARD_MOVE_ANIMATION_FRAMES = 5
 
-/** Pasos totales de la animación: movimiento y, si ataca, fase de ataque. */
-fun boardMoveAnimationTotalSteps(attack: Boolean): Int =
-    BOARD_MOVE_ANIMATION_STEPS + if (attack) BOARD_ATTACK_ANIMATION_STEPS else 0
+/** Duración total de la animación: desplazamiento y, si ataca, fase de ataque. */
+fun boardMoveAnimationTotalMs(attack: Boolean): Long =
+    BOARD_MOVE_ANIMATION_MS + if (attack) BOARD_ATTACK_ANIMATION_MS else 0L
 
 /**
  * Mientras una pieza viaja entre casillas o ejecuta su ataque, el estado lógico ya
- * está en el destino pero el dibujo sigue interpolando. Un toque en esa ventana debe
- * asentar la animación en lugar de resolverlo contra una casilla que el jugador
- * todavía ve ocupada o vacía.
+ * está en el destino pero el dibujo sigue interpolando fotograma a fotograma. Un
+ * toque en esa ventana debe asentar la animación en lugar de resolverlo contra una
+ * casilla que el jugador todavía ve ocupada o vacía.
  */
 fun isBoardMoveAnimationPending(
-    step: Int,
+    elapsedMs: Long,
+    totalMs: Long,
     lastMove: Move?,
-    reducedMotion: Boolean,
-    attack: Boolean = false
-): Boolean = !reducedMotion && lastMove != null &&
-    step in 0 until boardMoveAnimationTotalSteps(attack)
+    reducedMotion: Boolean
+): Boolean = !reducedMotion && lastMove != null && elapsedMs in 0L until totalMs
 
-/** Fotograma de marcha (1..5) durante el desplazamiento; 0 en reposo o al atacar. */
-fun boardMoveAnimationFrame(step: Int): Int =
-    if (step in 1 until BOARD_MOVE_ANIMATION_STEPS) step else 0
+/** Fotograma de marcha (1..5) durante el desplazamiento; 0 al terminar. */
+fun boardMoveAnimationFrame(elapsedMs: Long): Int {
+    val progress = boardMoveAnimationProgress(elapsedMs)
+    if (progress >= 1f) return 0
+    return 1 + (progress * BOARD_MOVE_ANIMATION_FRAMES)
+        .toInt()
+        .coerceIn(0, BOARD_MOVE_ANIMATION_FRAMES - 1)
+}
 
-/** Progreso 0..1 del desplazamiento entre casillas (alcanza 1 en el último paso visible). */
-fun boardMoveAnimationProgress(step: Int): Float =
-    step.coerceIn(0, BOARD_MOVE_ANIMATION_STEPS - 1).toFloat() /
-        (BOARD_MOVE_ANIMATION_STEPS - 1).toFloat()
+/** Progreso 0..1 del desplazamiento entre casillas según el tiempo transcurrido. */
+fun boardMoveAnimationProgress(elapsedMs: Long): Float =
+    (elapsedMs.toDouble() / BOARD_MOVE_ANIMATION_MS.toDouble())
+        .coerceIn(0.0, 1.0)
+        .toFloat()
 
 /**
  * Progreso 0..1 de la fase de ataque tras llegar al destino. Devuelve null si no
  * hay ataque o si la pieza aún se está desplazando.
  */
-fun boardAttackAnimationProgress(step: Int, attack: Boolean): Float? {
-    if (!attack || step < BOARD_MOVE_ANIMATION_STEPS) return null
-    return (step - BOARD_MOVE_ANIMATION_STEPS)
-        .coerceIn(0, BOARD_ATTACK_ANIMATION_STEPS - 1)
-        .toFloat() / (BOARD_ATTACK_ANIMATION_STEPS - 1).toFloat()
+fun boardAttackAnimationProgress(elapsedMs: Long, attack: Boolean): Float? {
+    if (!attack || elapsedMs < BOARD_MOVE_ANIMATION_MS) return null
+    val attackElapsed = elapsedMs - BOARD_MOVE_ANIMATION_MS
+    return (attackElapsed.toDouble() / BOARD_ATTACK_ANIMATION_MS.toDouble())
+        .coerceIn(0.0, 1.0)
+        .toFloat()
 }
 
 /** Pieza capturada y casilla donde estaba antes de la última jugada. */

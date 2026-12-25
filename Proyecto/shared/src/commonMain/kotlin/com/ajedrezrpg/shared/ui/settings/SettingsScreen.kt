@@ -41,11 +41,14 @@ import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
 import com.ajedrezrpg.shared.design.LocalSpacing
+import com.ajedrezrpg.shared.design.MedievalIcon
+import com.ajedrezrpg.shared.design.MedievalRoundButton
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.OrnamentalDivider
 import com.ajedrezrpg.shared.design.RibbonHeader
 import com.ajedrezrpg.shared.design.SectionHeader
 import com.ajedrezrpg.shared.domain.army.PreferencesState
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @Composable
 fun SettingsScreen(
@@ -79,16 +82,12 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(role = Role.Button, onClick = onBack)
-                    .testTag("nav_back"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("‹", color = MedievalColors.Cream, fontSize = 28.sp)
-            }
+            MedievalRoundButton(
+                icon = MedievalIcon.CHEVRON_LEFT,
+                onClick = onBack,
+                contentDescription = "Atrás",
+                modifier = Modifier.testTag("nav_back")
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -96,7 +95,7 @@ fun SettingsScreen(
                 Text(
                     text = "Ajustes",
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontSize = 28.sp
                     ),
                     color = MedievalColors.Cream,
@@ -105,7 +104,7 @@ fun SettingsScreen(
                 Text(
                     text = "Apariencia, accesibilidad y copias",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontStyle = FontStyle.Italic
                     ),
                     color = MedievalColors.Subtext

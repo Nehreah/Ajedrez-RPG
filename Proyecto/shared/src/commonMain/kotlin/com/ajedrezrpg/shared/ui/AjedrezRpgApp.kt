@@ -1,5 +1,7 @@
 package com.ajedrezrpg.shared.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import ajedrezrpg.shared.generated.resources.Res
+import ajedrezrpg.shared.generated.resources.backdrop_forest
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -123,11 +132,37 @@ fun AjedrezRpgApp(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Image(
+                    painter = painterResource(Res.drawable.backdrop_forest),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    alpha = if (state.preferences.darkTheme) 1f else 0.88f
+                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF020A07).copy(alpha = 0.5f),
+                                Color.Transparent,
+                                Color(0xFF020A07).copy(alpha = 0.42f)
+                            )
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.Transparent, Color(0xFF020A07).copy(alpha = 0.58f)),
+                            center = Offset(size.width / 2f, size.height * 0.42f),
+                            radius = size.maxDimension * 0.78f
+                        )
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .safeDrawingPadding()
+                ) {
                 val feedbackText = state.errorMessage ?: state.statusMessage
                 if (!feedbackText.isNullOrBlank()) {
                     FeedbackBanner(
@@ -538,6 +573,7 @@ fun AjedrezRpgApp(
                             }
                         }
                     }
+                }
                 }
             }
         }

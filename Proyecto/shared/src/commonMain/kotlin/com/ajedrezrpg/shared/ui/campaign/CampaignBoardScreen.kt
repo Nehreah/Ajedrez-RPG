@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,10 @@ import com.ajedrezrpg.shared.design.AjedrezCard
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
 import com.ajedrezrpg.shared.design.BottomSelectionBar
+import com.ajedrezrpg.shared.design.ElegantGlyph
+import com.ajedrezrpg.shared.design.ElegantIcon
+import com.ajedrezrpg.shared.design.MedievalIcon
+import com.ajedrezrpg.shared.design.MedievalRoundButton
 import com.ajedrezrpg.shared.design.LocalReducedMotion
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
@@ -77,6 +82,7 @@ import com.ajedrezrpg.shared.ui.board.explainBoardSelection
 import com.ajedrezrpg.shared.ui.board.handleBoardSquareTap
 import com.ajedrezrpg.shared.ui.board.lastMoveDescription
 import com.ajedrezrpg.shared.ui.board.lastMoveWasCapture
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @Composable
 fun CampaignBoardScreen(
@@ -137,14 +143,6 @@ fun CampaignBoardScreen(
         coordinateFeedback = null
         tapFeedbackMessage = null
         tapFeedbackWarning = false
-    }
-
-    // Al ganar un capítulo con siguiente nivel se avanza solo tras mostrar la victoria.
-    LaunchedEffect(campaign.campaignId, campaign.chapter, campaign.resolution, campaign.revision) {
-        if (shouldAutoAdvanceCampaign(campaign.resolution, campaign.chapter)) {
-            kotlinx.coroutines.delay(CAMPAIGN_AUTO_ADVANCE_DELAY_MS)
-            onNextChapter()
-        }
     }
 
     val selectedSquare = selectedSquareText?.let { Square.tryFromAlgebraic(it) }
@@ -351,58 +349,65 @@ fun CampaignBoardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable(role = Role.Button, onClick = onBack)
-                        .testTag("nav_back"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("‹", color = MedievalColors.Cream, fontSize = 28.sp)
-                }
+                MedievalRoundButton(
+                    icon = MedievalIcon.CHEVRON_LEFT,
+                    onClick = onBack,
+                    contentDescription = "Atrás",
+                    modifier = Modifier.testTag("nav_back")
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = "CAPÍTULO ${chapter.roman}",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = MedievalSerif,
+                            letterSpacing = 2.4.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = MedievalColors.Gold
                     )
                     Text(
                         text = chapter.title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 22.sp
+                            fontFamily = MedievalSerif,
+                            fontSize = 23.sp
                         ),
                         color = MedievalColors.Cream,
                         textAlign = TextAlign.Center
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable(role = Role.Button) { showMoreMenu = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("•••", color = MedievalColors.Cream, fontSize = 16.sp)
-                }
+                MedievalRoundButton(
+                    icon = MedievalIcon.ELLIPSIS,
+                    onClick = { showMoreMenu = true },
+                    contentDescription = "Más opciones"
+                )
             }
 
             OrnamentalDivider()
 
-            Text(
-                text = "📖  ${chapter.subtitle}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic
-                ),
-                color = MedievalColors.Subtext,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ElegantIcon(
+                    icon = MedievalIcon.BOOK,
+                    size = 15.dp,
+                    tint = MedievalColors.Gold
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = chapter.subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = MedievalSerif,
+                        fontStyle = FontStyle.Italic
+                    ),
+                    color = MedievalColors.Subtext,
+                    textAlign = TextAlign.Center
+                )
+            }
 
             Row(
                 modifier = Modifier
@@ -411,7 +416,11 @@ fun CampaignBoardScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = "⚑", color = MedievalColors.Gold, fontSize = 16.sp)
+                ElegantIcon(
+                    icon = MedievalIcon.FLAG,
+                    size = 16.dp,
+                    tint = MedievalColors.Gold
+                )
                 Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
                 val rivalLabel = when (chapter) {
                     com.ajedrezrpg.shared.domain.campaign.CampaignChapter.CHAPTER_I -> "Isolde"
@@ -421,7 +430,7 @@ fun CampaignBoardScreen(
                 }
                 Text(
                     text = rivalLabel,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                     color = MedievalColors.Cream
                 )
                 Spacer(Modifier.weight(1f))
@@ -482,7 +491,7 @@ fun CampaignBoardScreen(
                     Text(
                         text = "●  $turnText",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = MedievalSerif,
                             fontStyle = FontStyle.Italic
                         ),
                         color = if (canInteract) Color(0xFF8DB37B) else MedievalColors.Gold,
@@ -953,27 +962,15 @@ private fun BoardFooterAction(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            text = glyph,
-            color = if (active) MedievalColors.Gold else MedievalColors.Subtext,
-            fontSize = 16.sp
+        ElegantGlyph(
+            glyph = glyph,
+            size = 18.dp,
+            tint = if (active) MedievalColors.GoldLight else MedievalColors.Subtext
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Serif),
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = MedievalSerif),
             color = if (active) MedievalColors.Gold else MedievalColors.Cream
         )
     }
 }
-
-
-private const val CAMPAIGN_AUTO_ADVANCE_DELAY_MS = 1500L
-
-/**
- * Al superar un capítulo con siguiente nivel la campaña debe continuar sola hacia
- * el siguiente capítulo; el cierre final o la repetición siguen requiriendo decisión.
- */
-internal fun shouldAutoAdvanceCampaign(
-    resolution: CampaignBattleResolution?,
-    chapter: CampaignChapter
-): Boolean = resolution == CampaignBattleResolution.CHAPTER_CLEARED && chapter.next != null

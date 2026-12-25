@@ -45,10 +45,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -70,6 +73,10 @@ import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
 import com.ajedrezrpg.shared.design.AjedrezSecondaryButton
 import com.ajedrezrpg.shared.design.BoardPalette
 import com.ajedrezrpg.shared.design.BottomSelectionBar
+import com.ajedrezrpg.shared.design.ElegantGlyph
+import com.ajedrezrpg.shared.design.ElegantIcon
+import com.ajedrezrpg.shared.design.MedievalIcon
+import com.ajedrezrpg.shared.design.MedievalRoundButton
 import com.ajedrezrpg.shared.design.LocalHighContrast
 import com.ajedrezrpg.shared.design.LocalReducedMotion
 import com.ajedrezrpg.shared.design.LocalSoundController
@@ -94,6 +101,7 @@ import com.ajedrezrpg.shared.domain.chess.PieceKind
 import com.ajedrezrpg.shared.domain.chess.Position
 import com.ajedrezrpg.shared.domain.chess.Side
 import com.ajedrezrpg.shared.domain.chess.Square
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @Composable
 fun MatchBoardScreen(
@@ -348,58 +356,65 @@ fun MatchBoardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable(role = Role.Button, onClick = onBack)
-                        .testTag("nav_back"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("‹", color = MedievalColors.Cream, fontSize = 28.sp)
-                }
+                MedievalRoundButton(
+                    icon = MedievalIcon.CHEVRON_LEFT,
+                    onClick = onBack,
+                    contentDescription = "Atrás",
+                    modifier = Modifier.testTag("nav_back")
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = "ENCUENTRO LOCAL",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = MedievalSerif,
+                            letterSpacing = 2.4.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = MedievalColors.Gold
                     )
                     Text(
                         text = match.scenario.title,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 22.sp
+                            fontFamily = MedievalSerif,
+                            fontSize = 23.sp
                         ),
                         color = MedievalColors.Cream,
                         textAlign = TextAlign.Center
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable(role = Role.Button) { showMoreMenu = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("•••", color = MedievalColors.Cream, fontSize = 16.sp)
-                }
+                MedievalRoundButton(
+                    icon = MedievalIcon.ELLIPSIS,
+                    onClick = { showMoreMenu = true },
+                    contentDescription = "Más opciones"
+                )
             }
 
             OrnamentalDivider()
 
-            Text(
-                text = "⚔  ${match.scenario.subtitle}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic
-                ),
-                color = MedievalColors.Subtext,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ElegantIcon(
+                    icon = MedievalIcon.SWORD,
+                    size = 15.dp,
+                    tint = MedievalColors.Gold
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = match.scenario.subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = MedievalSerif,
+                        fontStyle = FontStyle.Italic
+                    ),
+                    color = MedievalColors.Subtext,
+                    textAlign = TextAlign.Center
+                )
+            }
 
             if (isWide) {
                 if (activeNotice != null) {
@@ -453,7 +468,7 @@ fun MatchBoardScreen(
                     Text(
                         text = "●  $turnText",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = MedievalSerif,
                             fontStyle = FontStyle.Italic
                         ),
                         color = if (canInteract) Color(0xFF8DB37B) else MedievalColors.Gold,
@@ -787,7 +802,7 @@ internal fun MatchBoardGrid(
 
     val reduce = LocalReducedMotion.current
     val attackMove = lastMove != null && (lastMoveCapture || checkSquare != null)
-    val totalSteps = boardMoveAnimationTotalSteps(attackMove)
+    val totalDurationMs = boardMoveAnimationTotalMs(attackMove)
     val attackDirection = remember(lastMove, checkSquare, lastMoveCapture, match.matchId) {
         attackLungeDirection(
             lastMove = lastMove,
@@ -800,24 +815,28 @@ internal fun MatchBoardGrid(
         if (lastMoveCapture) capturedUnitForLastMove(match) else null
     }
     var previous by remember(match.matchId) { mutableStateOf(match.moveHistory.size) }
-    var step by remember(match.matchId, match.moveHistory.size, reduce) {
+    var elapsedMs by remember(match.matchId, match.moveHistory.size, reduce, totalDurationMs) {
         mutableStateOf(
-            if (!reduce && lastMove != null && match.moveHistory.size == previous + 1) 0 else totalSteps
+            if (!reduce && lastMove != null && match.moveHistory.size == previous + 1) 0L else totalDurationMs
         )
     }
-    LaunchedEffect(match.matchId, match.moveHistory.size, reduce, totalSteps) {
+    // Progreso continuo fotograma a fotograma (60 fps) en lugar de saltos discretos.
+    LaunchedEffect(match.matchId, match.moveHistory.size, reduce, totalDurationMs) {
         previous = match.moveHistory.size
-        while (step < totalSteps) {
-            kotlinx.coroutines.delay(BOARD_ANIMATION_TICK_MS)
-            step++
+        if (elapsedMs >= totalDurationMs) return@LaunchedEffect
+        val startFrameNs = withFrameNanos { it }
+        while (elapsedMs < totalDurationMs) {
+            val frameNs = withFrameNanos { it }
+            elapsedMs = ((frameNs - startFrameNs) / 1_000_000L)
+                .coerceIn(0L, totalDurationMs)
         }
     }
-    val animating = !reduce && lastMove != null && step < totalSteps
-    val moving = if (animating && step < BOARD_MOVE_ANIMATION_STEPS) lastMove else null
-    val moveProgress = boardMoveAnimationProgress(step)
-    val marchFrame = boardMoveAnimationFrame(step)
+    val animating = !reduce && lastMove != null && elapsedMs < totalDurationMs
+    val moving = if (animating && elapsedMs < BOARD_MOVE_ANIMATION_MS) lastMove else null
+    val moveProgress = boardMoveAnimationProgress(elapsedMs)
+    val marchFrame = if (moving != null) boardMoveAnimationFrame(elapsedMs) else 0
     val attackProgress = if (animating) {
-        boardAttackAnimationProgress(step, attackMove)
+        boardAttackAnimationProgress(elapsedMs, attackMove)
     } else {
         null
     }
@@ -829,13 +848,7 @@ internal fun MatchBoardGrid(
         )
     }
     val ghostProgress = if (animating && capturedUnit != null) {
-        if (step < BOARD_MOVE_ANIMATION_STEPS) {
-            0f
-        } else {
-            (step - BOARD_MOVE_ANIMATION_STEPS)
-                .coerceIn(0, BOARD_ATTACK_ANIMATION_STEPS - 1)
-                .toFloat() / (BOARD_ATTACK_ANIMATION_STEPS - 1).toFloat()
-        }
+        boardAttackAnimationProgress(elapsedMs, attack = true) ?: 0f
     } else {
         null
     }
@@ -871,9 +884,23 @@ internal fun MatchBoardGrid(
                 Column(
                     modifier = Modifier
                         .size(gridSize)
-                        .border(2.5.dp, MedievalColors.Gold)
+                        .shadow(10.dp, RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    MedievalColors.GoldLight,
+                                    MedievalColors.Gold,
+                                    MedievalColors.GoldMuted,
+                                    Color(0xFF5A4520)
+                                )
+                            )
+                        )
+                        .padding(3.dp)
+                        .border(1.2.dp, Color(0xFF2B2115), RoundedCornerShape(2.dp))
                         .padding(1.5.dp)
-                        .border(1.5.dp, Color(0xFF2B2115))
+                        .border(1.dp, MedievalColors.GoldLight.copy(alpha = 0.75f))
+                        .padding(1.dp)
                 ) {
                     rows.forEachIndexed { rowIndex, rowSquares ->
                         val isMovingRow = animating && lastMove?.to?.rank == rowSquares.first().rank
@@ -926,10 +953,10 @@ internal fun MatchBoardGrid(
                                     frame = if (moving?.to == square) marchFrame else 0,
                                     moveCount = match.moveHistory.size,
                                     onClick = {
-                                        if (isBoardMoveAnimationPending(step, lastMove, reduce, attackMove)) {
+                                        if (isBoardMoveAnimationPending(elapsedMs, totalDurationMs, lastMove, reduce)) {
                                             // Asienta la pieza en su casilla real y consume el toque
                                             // para no seleccionar una casilla equivocada a mitad de vuelo.
-                                            step = totalSteps
+                                            elapsedMs = totalDurationMs
                                         } else {
                                             onSquareClick(square)
                                         }
@@ -1667,14 +1694,14 @@ private fun MatchFooterAction(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            text = glyph,
-            color = if (active) MedievalColors.Gold else MedievalColors.Subtext,
-            fontSize = 16.sp
+        ElegantGlyph(
+            glyph = glyph,
+            size = 18.dp,
+            tint = if (active) MedievalColors.GoldLight else MedievalColors.Subtext
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Serif),
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = MedievalSerif),
             color = if (active) MedievalColors.Gold else MedievalColors.Cream
         )
     }

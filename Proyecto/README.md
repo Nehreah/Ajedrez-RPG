@@ -6,11 +6,12 @@ Proyecto Android primero con Kotlin Multiplatform y Compose Multiplatform. El pl
 - **Página web (`docs/index.html`):** [`../docs/index.html`](../docs/index.html)
 - **Licencia:** GNU General Public License v3.0 (GPL-3.0) — ver [`../LICENSE`](../LICENSE).
 
-## Estado actual (Fases 0–9 + lote 2.5D verificados en PC · Fase 10 desactivada)
+## Estado actual (Fases 0–9 + lote 2.5D + interfaz 0.8.5 verificados en PC · Fase 10 desactivada)
 
-- **`:shared:jvmTest`**: **123/123 pruebas correctas**.
-- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.4-2.5d-preview`, `versionCode 11`, 21 639 812 bytes) y esquema Room `5.json` exportado.
+- **`:shared:jvmTest`**: **125/125 pruebas correctas**.
+- **`:androidApp:assembleDebug`**: APK debug generado (`0.8.5-2.5d-preview`, `versionCode 12`, 28 256 670 bytes) y esquema Room `5.json` exportado.
 - **`:androidApp:lintDebug`**: 0 errores, 21 avisos (versiones disponibles e iconos de lanzador).
+- **Interfaz medieval y animación continua 0.8.5**: fondos de bosque con viñeta, estandartes pixel-art (`hero_*.png`), fuentes Cormorant Garamond/EB Garamond bajo OFL (`licenses/`), divisores con rombo y laureles, botones hexagonales de bronce con bisel, cintas de pergamino, retratos circulares con doble aro dorado, iconos vectoriales propios en lugar de emojis y marco dorado del tablero. Las animaciones de movimiento/ataque usan `withFrameNanos` a ~60 fps (420 ms + 320 ms), la respuesta rival espera 780 ms por defecto y el auto-avance de campaña se programa/cancela en `AppStateHolder` con 1200 ms.
 - **Inicio y continuidad 0.8.4**: al reabrir la app se aterriza en `Army` y se muestra “Continuar partida: Sí o no”; Sí restaura tablero/capítulo con su IA y No conserva el guardado para continuarlo desde Jugar partida o Campaña. En campaña, superar un capítulo con siguiente nivel avanza automáticamente.
 - **Animaciones 0.8.4**: movimiento y ataque diferenciados por tipo de ficha (peón, caballo, alfil, torre, dama y rey) con elevación, polvo, embestida, estela, chispas/aro y pieza capturada reconstruida (incluida captura al paso), desactivables con `LocalReducedMotion`; los toques durante la animación la asientan sin evaluar una casilla equivocada.
 - **Entrenamiento 0.8.3**: 11 lecciones progresivas con idea clave, pista, explicación y auto-avance; tablero de entrenamiento con sprites 2.5D; `BarracksScreen` muestra la ruta y la siguiente lección recomendada. Toques durante la animación de jugada asientan la pieza sin evaluar una casilla desincronizada. Arte con contorno/bisel direccional, oclusión ambiental y sombra de contacto reforzada.
@@ -82,6 +83,7 @@ En Windows usar `gradlew.bat`. El workflow `.github/workflows/ci.yml` repite est
 
 - Referencia original sin modificar: `art-source/referencia/arte/*.png` (48 PNG de 32 × 32) y `art-source/referencia/atlas_32/` (`line_units.png` 256 × 256 y `march_units.png` 448 × 1280).
 - Recursos 2.5D publicados: 48 PNG de 64 × 64 en `shared/src/commonMain/composeResources/drawable/<orden>_<clase>_<armadura>.png`, más `line_units.png` (512 × 512), `march_units.png` (896 × 2560), retratos y panoramas.
+- Recursos de interfaz 0.8.5: 6 PNG (`hero_tree.png`, `hero_barracks.png`, `hero_campaign.png`, `hero_armory.png`, `hero_company.png` y `backdrop_forest.png`) en `composeResources/drawable/` y 10 fuentes TTF *Cormorant Garamond* / *EB Garamond* en `composeResources/font/`; licencias OFL en [`licenses/`](licenses/).
 - Convención de nombre: `onice|alba|raiz|astro` + `raso|jinete|pesado|lancero|reina|rey` + `campana|gala`.
 - Maestros editables 64 × 64: `art-source/pixel-masters/`; paletas por orden: `art-source/palettes/*.json`; catálogo publicado: `shared/src/commonMain/composeResources/files/catalog.json`.
 - Regenerar y validar el lote: `python3 art-source/export-tools/build_pixel_art.py` y `python3 art-source/export-tools/audit_assets.py`.

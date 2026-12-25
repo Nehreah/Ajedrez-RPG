@@ -64,11 +64,24 @@ class ArtworkResourcesTest {
 
         val masterFiles = masterDir.listFiles { file -> file.extension == "png" }.orEmpty()
         assertEquals(expectedNames + atlasNames, masterFiles.map { it.name }.toSet())
+        val uiArtNames = setOf(
+            "hero_tree.png",
+            "hero_barracks.png",
+            "hero_campaign.png",
+            "hero_armory.png",
+            "hero_company.png",
+            "backdrop_forest.png"
+        )
         val drawableFiles = drawableDir.listFiles { file -> file.extension == "png" }.orEmpty()
         assertEquals(
-            expectedNames + atlasNames + setOf("line_faces.png", "officer_faces.png", "realm_views.png"),
+            expectedNames + atlasNames + setOf("line_faces.png", "officer_faces.png", "realm_views.png") + uiArtNames,
             drawableFiles.map { it.name }.toSet()
         )
+        uiArtNames.forEach { name ->
+            val image = ImageIO.read(File(drawableDir, name))
+            assertNotNull(image, "No se pudo decodificar el recurso de interfaz $name")
+            assertTrue(image.width >= 512 && image.height >= 512, "Recurso de interfaz demasiado pequeño: $name")
+        }
 
         for (name in expectedNames + atlasNames) {
             val masterBytes = File(masterDir, name).readBytes()

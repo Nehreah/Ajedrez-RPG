@@ -4,10 +4,10 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -96,61 +96,71 @@ data class AjedrezSpacing(
     val minTouchTarget: Dp = 48.dp
 )
 
-val AjedrezTypography = Typography(
+private fun buildAjedrezTypography(
+    serif: FontFamily,
+    body: FontFamily
+): Typography = Typography(
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = serif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.3.sp
+        fontSize = 30.sp,
+        lineHeight = 35.sp,
+        letterSpacing = 0.2.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = serif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp
+        fontSize = 22.sp,
+        lineHeight = 27.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = serif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
+        fontSize = 18.sp,
         lineHeight = 23.sp
     ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 23.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
+    titleSmall = TextStyle(
+        fontFamily = serif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
         lineHeight = 20.sp
     ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    bodyLarge = TextStyle(
+        fontFamily = body,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp
+        fontSize = 17.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = body,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 21.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = body,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = serif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp
+        fontSize = 15.sp,
+        lineHeight = 19.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = body,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
+        fontSize = 13.sp,
+        lineHeight = 17.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = body,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 15.sp
+        fontSize = 11.5.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.4.sp
     )
 )
 
@@ -159,46 +169,70 @@ val LocalSpacing = staticCompositionLocalOf { AjedrezSpacing() }
 val LocalReducedMotion = staticCompositionLocalOf { false }
 val LocalHighContrast = staticCompositionLocalOf { false }
 
+/**
+ * Paleta "bosque profundo" para el tema oscuro. El fondo coincide con el degradado
+ * inferior de las ilustraciones para que los encabezados se fundan sin costuras.
+ */
 private fun buildDarkColors(
     orderPalette: OrderPalette,
     highContrast: Boolean
 ): ColorScheme = darkColorScheme(
     primary = if (highContrast) Color(0xFFFFE19C) else Color(0xFFD9B262),
-    onPrimary = Color(0xFF15120A),
-    primaryContainer = if (highContrast) Color(0xFF283A32) else Color(0xFF1E3028),
+    onPrimary = Color(0xFF1A130A),
+    primaryContainer = if (highContrast) Color(0xFF2E4438) else Color(0xFF24382E),
     onPrimaryContainer = Color(0xFFF6F0E2),
     secondary = orderPalette.accentDark,
     onSecondary = Color(0xFF0E1814),
-    background = if (highContrast) Color(0xFF070F0C) else Color(0xFF0D1915),
+    secondaryContainer = if (highContrast) Color(0xFF33443A) else Color(0xFF293C32),
+    onSecondaryContainer = Color(0xFFF2ECE0),
+    background = if (highContrast) Color(0xFF050D09) else Color(0xFF091510),
     onBackground = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF2ECE0),
-    surface = if (highContrast) Color(0xFF0F1D18) else Color(0xFF14231E),
+    surface = if (highContrast) Color(0xFF0D1A14) else Color(0xFF10201A),
     onSurface = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF2ECE0),
-    surfaceVariant = if (highContrast) Color(0xFF1E332B) else Color(0xFF1B2E27),
-    onSurfaceVariant = if (highContrast) Color(0xFFEAE3D2) else Color(0xFFB7C0B6),
-    outline = if (highContrast) Color(0xFFD9B262) else Color(0xFF7B6B46),
+    surfaceVariant = if (highContrast) Color(0xFF1B3027) else Color(0xFF1A2C24),
+    onSurfaceVariant = if (highContrast) Color(0xFFEDE6D6) else Color(0xFFBCC7B9),
+    outline = if (highContrast) Color(0xFFF1D08A) else Color(0xFF8C7441),
+    outlineVariant = if (highContrast) Color(0xFF8F7C52) else Color(0xFF3B4A3F),
     error = Color(0xFFFF9C9C),
-    onError = Color(0xFF330A0A)
+    onError = Color(0xFF330A0A),
+    errorContainer = Color(0xFF3A1A17),
+    onErrorContainer = Color(0xFFFFDAD6),
+    surfaceContainer = Color(0xFF15271F),
+    surfaceContainerHigh = Color(0xFF1A2E25),
+    surfaceContainerHighest = Color(0xFF20362C)
 )
 
+/**
+ * El tema "claro" conserva el lenguaje bosque en tonos musgo más luminosos para que
+ * los textos crema, los filetes dorados y los sprites mantengan contraste.
+ */
 private fun buildLightColors(
     orderPalette: OrderPalette,
     highContrast: Boolean
-): ColorScheme = lightColorScheme(
-    primary = if (highContrast) Color(0xFF3E290A) else orderPalette.accentLight,
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = orderPalette.containerLight,
-    onPrimaryContainer = Color(0xFF1B1824),
-    secondary = Color(0xFF544462),
-    onSecondary = Color(0xFFFFFFFF),
-    background = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF5F1E8),
-    onBackground = if (highContrast) Color(0xFF0F0D14) else Color(0xFF1B1824),
-    surface = if (highContrast) Color(0xFFF7F4EE) else Color(0xFFEDE6D8),
-    onSurface = if (highContrast) Color(0xFF0F0D14) else Color(0xFF1B1824),
-    surfaceVariant = if (highContrast) Color(0xFFE5DEC9) else Color(0xFFDCD3C2),
-    onSurfaceVariant = if (highContrast) Color(0xFF241E2E) else Color(0xFF3E364A),
-    outline = if (highContrast) Color(0xFF3E364A) else Color(0xFF7D728A),
-    error = Color(0xFF9C2020),
-    onError = Color(0xFFFFFFFF)
+): ColorScheme = darkColorScheme(
+    primary = if (highContrast) Color(0xFFFFE8B0) else Color(0xFFE3BE6D),
+    onPrimary = Color(0xFF1C140A),
+    primaryContainer = if (highContrast) Color(0xFF3A5140) else Color(0xFF2E4638),
+    onPrimaryContainer = Color(0xFFFBF6E9),
+    secondary = orderPalette.accentDark,
+    onSecondary = Color(0xFF0E1814),
+    secondaryContainer = if (highContrast) Color(0xFF3C4F42) else Color(0xFF32483B),
+    onSecondaryContainer = Color(0xFFFBF6E9),
+    background = if (highContrast) Color(0xFF0A1711) else Color(0xFF0F1F18),
+    onBackground = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF7F1E3),
+    surface = if (highContrast) Color(0xFF12231B) else Color(0xFF182C23),
+    onSurface = if (highContrast) Color(0xFFFFFFFF) else Color(0xFFF7F1E3),
+    surfaceVariant = if (highContrast) Color(0xFF243B30) else Color(0xFF22382D),
+    onSurfaceVariant = if (highContrast) Color(0xFFF2ECDD) else Color(0xFFC9D3C4),
+    outline = if (highContrast) Color(0xFFF7D68E) else Color(0xFFA08753),
+    outlineVariant = if (highContrast) Color(0xFFA89362) else Color(0xFF4A5A4C),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF330A0A),
+    errorContainer = Color(0xFF4A211D),
+    onErrorContainer = Color(0xFFFFE4E0),
+    surfaceContainer = Color(0xFF1E3329),
+    surfaceContainerHigh = Color(0xFF243B30),
+    surfaceContainerHighest = Color(0xFF2B4438)
 )
 
 @Composable
@@ -215,16 +249,23 @@ fun AjedrezRpgTheme(
     } else {
         buildLightColors(orderPalette, highContrast)
     }
+    val serifFamily = rememberMedievalSerifFamily()
+    val bodyFamily = rememberMedievalBodyFamily()
+    val typography = remember(serifFamily, bodyFamily) {
+        buildAjedrezTypography(serifFamily, bodyFamily)
+    }
 
     CompositionLocalProvider(
         LocalOrderPalette provides orderPalette,
         LocalSpacing provides AjedrezSpacing(),
         LocalReducedMotion provides reducedMotion,
-        LocalHighContrast provides highContrast
+        LocalHighContrast provides highContrast,
+        LocalMedievalSerif provides serifFamily,
+        LocalMedievalBody provides bodyFamily
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = AjedrezTypography,
+            typography = typography,
             content = content
         )
     }

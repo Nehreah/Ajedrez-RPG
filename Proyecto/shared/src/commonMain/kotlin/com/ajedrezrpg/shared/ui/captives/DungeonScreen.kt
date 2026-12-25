@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -21,6 +22,7 @@ import com.ajedrezrpg.shared.design.*
 import com.ajedrezrpg.shared.domain.words.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,15 +57,12 @@ fun DungeonScreen(store: CaptiveStore, back: () -> Unit, handleBack: @Composable
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(role = Role.Button, onClick = ::exit),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("‹", color = MedievalColors.Cream, fontSize = 28.sp)
-            }
+            MedievalRoundButton(
+                icon = MedievalIcon.CHEVRON_LEFT,
+                onClick = ::exit,
+                contentDescription = "Atrás",
+                modifier = Modifier.testTag("nav_back")
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -76,7 +75,7 @@ fun DungeonScreen(store: CaptiveStore, back: () -> Unit, handleBack: @Composable
                 Text(
                     text = current?.name ?: "Expedientes de Eryndor",
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = MedievalSerif,
                         fontSize = 24.sp
                     ),
                     color = MedievalColors.Cream,
@@ -122,7 +121,7 @@ fun DungeonScreen(store: CaptiveStore, back: () -> Unit, handleBack: @Composable
                     AjedrezCard(highlighted = entry.verdict == Verdict.OPEN) {
                         Text(
                             entry.name,
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = MedievalSerif),
                             color = MedievalColors.Cream
                         )
                         Text(
@@ -160,7 +159,7 @@ fun DungeonScreen(store: CaptiveStore, back: () -> Unit, handleBack: @Composable
                     Text(
                         current.clue,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = MedievalSerif,
                             fontStyle = FontStyle.Italic
                         ),
                         color = MedievalColors.Cream
@@ -171,7 +170,7 @@ fun DungeonScreen(store: CaptiveStore, back: () -> Unit, handleBack: @Composable
                         Text(
                             current.mask,
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = MedievalSerif,
                                 letterSpacing = 3.sp
                             ),
                             color = MedievalColors.Gold,
@@ -236,7 +235,7 @@ fun DungeonScreen(store: CaptiveStore, back: () -> Unit, handleBack: @Composable
                     AjedrezCard(highlighted = true) {
                         Text(
                             current.verdict.label,
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = MedievalSerif),
                             color = MedievalColors.Gold
                         )
                         Text("Palabra · ${current.answer}", color = MedievalColors.Cream)

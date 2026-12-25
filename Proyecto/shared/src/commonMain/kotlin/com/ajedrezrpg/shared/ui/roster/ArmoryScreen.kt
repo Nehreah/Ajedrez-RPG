@@ -39,7 +39,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ajedrezrpg.shared.design.ElegantIcon
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
+import com.ajedrezrpg.shared.design.MedievalIcon
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalHexButton
@@ -52,6 +55,7 @@ import com.ajedrezrpg.shared.domain.army.SoldierClass
 import com.ajedrezrpg.shared.domain.army.SoldierOrder
 import com.ajedrezrpg.shared.domain.army.SoldierProfile
 import com.ajedrezrpg.shared.domain.army.SoldierSpriteSpec
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 /**
  * Pantalla "Armería de <soldado>": selector visual de uniforme (Campaña / Gala),
@@ -101,7 +105,8 @@ fun ArmoryScreen(
         HeroBannerHeader(
             order = order,
             onBack = onBack,
-            bannerHeight = 128.dp
+            bannerHeight = 152.dp,
+            hero = HeroScene.ARMORY
         )
 
         Column(
@@ -114,7 +119,7 @@ fun ArmoryScreen(
             Text(
                 text = "Armería de ${soldier.name}",
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontSize = 27.sp
                 ),
                 color = MedievalColors.Cream,
@@ -123,7 +128,7 @@ fun ArmoryScreen(
             Text(
                 text = "${previewClass.soldierTitle} · ${soldier.startingSquare.uppercase()}",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Subtext
@@ -219,7 +224,7 @@ fun ArmoryScreen(
                         Text(
                             text = armor.displayName,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.Serif
+                                fontFamily = MedievalSerif
                             ),
                             color = if (selected) MedievalColors.Cream else MedievalColors.Subtext
                         )
@@ -262,7 +267,7 @@ fun ArmoryScreen(
             Text(
                 text = "Cancelar",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic,
                     textDecoration = TextDecoration.Underline
                 ),
@@ -288,23 +293,23 @@ fun ArmoryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = slotIcon(slot),
-                            fontSize = 20.sp,
-                            color = MedievalColors.Gold
+                        ElegantIcon(
+                            icon = slotIcon(slot),
+                            size = 21.dp,
+                            tint = MedievalColors.Gold
                         )
                         Text(
                             text = slot.displayName,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = FontFamily.Serif
+                                fontFamily = MedievalSerif
                             ),
                             color = MedievalColors.Cream,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = "◷",
-                            fontSize = 16.sp,
-                            color = MedievalColors.Subtext
+                        ElegantIcon(
+                            icon = MedievalIcon.HOURGLASS,
+                            size = 16.dp,
+                            tint = MedievalColors.Subtext
                         )
                     }
                     HorizontalDivider(
@@ -336,23 +341,23 @@ fun ArmoryScreen(
                                 Text(
                                     text = "Incompatibles (${incompatibleSlots.size})",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.Serif
+                                        fontFamily = MedievalSerif
                                     ),
                                     color = MedievalColors.Cream
                                 )
                                 Text(
                                     text = incompatibleSlots.joinToString(" y ") { it.displayName },
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Serif,
+                                        fontFamily = MedievalSerif,
                                         fontStyle = FontStyle.Italic
                                     ),
                                     color = MedievalColors.Subtext
                                 )
                             }
-                            Text(
-                                text = if (showIncompatibles) "⌃" else "⌄",
-                                color = MedievalColors.Gold,
-                                fontSize = 18.sp
+                            ElegantIcon(
+                                icon = if (showIncompatibles) MedievalIcon.CHEVRON_UP else MedievalIcon.CHEVRON_DOWN,
+                                size = 18.dp,
+                                tint = MedievalColors.Gold
                             )
                         }
                         if (showIncompatibles) {
@@ -396,7 +401,7 @@ private fun ArmorySectionHeading(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = FontFamily.Serif
+                    fontFamily = MedievalSerif
                 ),
                 color = MedievalColors.Cream
             )
@@ -409,7 +414,7 @@ private fun ArmorySectionHeading(
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Serif,
+                fontFamily = MedievalSerif,
                 fontStyle = FontStyle.Italic
             ),
             color = MedievalColors.Subtext
@@ -417,11 +422,11 @@ private fun ArmorySectionHeading(
     }
 }
 
-private fun slotIcon(slot: EquipmentSlot): String = when (slot) {
-    EquipmentSlot.HELMET -> "⛑"
-    EquipmentSlot.CHEST -> "🛡"
-    EquipmentSlot.CAPE -> "⚑"
-    EquipmentSlot.INSIGNIA -> "✦"
-    EquipmentSlot.CAPARISON -> "♞"
-    EquipmentSlot.GREAT_BLAZON -> "⚜"
+private fun slotIcon(slot: EquipmentSlot): MedievalIcon = when (slot) {
+    EquipmentSlot.HELMET -> MedievalIcon.HELMET
+    EquipmentSlot.CHEST -> MedievalIcon.SHIELD
+    EquipmentSlot.CAPE -> MedievalIcon.FLAG
+    EquipmentSlot.INSIGNIA -> MedievalIcon.STAR
+    EquipmentSlot.CAPARISON -> MedievalIcon.KNIGHT
+    EquipmentSlot.GREAT_BLAZON -> MedievalIcon.CREST
 }

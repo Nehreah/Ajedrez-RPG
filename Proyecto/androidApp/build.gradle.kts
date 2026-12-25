@@ -15,8 +15,8 @@ android {
         applicationId = "com.ajedrezrpg.android"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 11
-        versionName = "0.8.4-2.5d-preview"
+        versionCode = 12
+        versionName = "0.8.5-2.5d-preview"
     }
 
     buildTypes {

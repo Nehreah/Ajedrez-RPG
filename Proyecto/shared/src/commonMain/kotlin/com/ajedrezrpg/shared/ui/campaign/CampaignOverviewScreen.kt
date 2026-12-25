@@ -1,6 +1,8 @@
 package com.ajedrezrpg.shared.ui.campaign
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -39,7 +43,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ajedrezrpg.shared.design.AjedrezPrimaryButton
+import com.ajedrezrpg.shared.design.ElegantGlyph
+import com.ajedrezrpg.shared.design.ElegantIcon
 import com.ajedrezrpg.shared.design.HeroBannerHeader
+import com.ajedrezrpg.shared.design.HeroScene
+import com.ajedrezrpg.shared.design.MedievalIcon
 import com.ajedrezrpg.shared.design.LocalSpacing
 import com.ajedrezrpg.shared.design.MedievalColors
 import com.ajedrezrpg.shared.design.MedievalHexButton
@@ -51,6 +59,7 @@ import com.ajedrezrpg.shared.domain.campaign.CampaignState
 import com.ajedrezrpg.shared.domain.campaign.CampaignStatus
 import com.ajedrezrpg.shared.domain.progression.ArmyProgression
 import com.ajedrezrpg.shared.domain.progression.ProgressionCatalog
+import com.ajedrezrpg.shared.design.MedievalSerif
 
 @Composable
 fun CampaignOverviewScreen(
@@ -86,7 +95,8 @@ fun CampaignOverviewScreen(
             rightActionLabel = "ⓘ",
             rightActionTag = "campaign_rules_info",
             onRightAction = { showRulesDialog = true },
-            bannerHeight = 165.dp
+            bannerHeight = 205.dp,
+            hero = HeroScene.CAMPAIGN
         )
 
         Column(
@@ -99,7 +109,7 @@ fun CampaignOverviewScreen(
             Text(
                 text = "La caída de Eryndor",
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontSize = 30.sp
                 ),
                 color = MedievalColors.Cream,
@@ -108,7 +118,7 @@ fun CampaignOverviewScreen(
             Text(
                 text = "Campaña · ${kingdom.name}",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Subtext
@@ -121,23 +131,11 @@ fun CampaignOverviewScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "⚔  $aliveCount/16 soldados",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MedievalColors.Cream
-                )
+                CampaignStat(icon = MedievalIcon.SWORD, text = "$aliveCount/16 soldados")
                 Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
-                Text(
-                    text = "✕  $fallenCount bajas",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MedievalColors.Cream
-                )
+                CampaignStat(icon = MedievalIcon.CLOSE, text = "$fallenCount bajas")
                 Text("|", color = MedievalColors.GoldMuted.copy(alpha = 0.5f))
-                Text(
-                    text = "⛓  $prisonerCount prisioneros",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MedievalColors.Cream
-                )
+                CampaignStat(icon = MedievalIcon.CHAIN, text = "$prisonerCount prisioneros")
             }
 
             val statusLine = when (campaign?.status) {
@@ -154,7 +152,7 @@ fun CampaignOverviewScreen(
             Text(
                 text = "•  $statusLine",
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontStyle = FontStyle.Italic
                 ),
                 color = MedievalColors.Gold,
@@ -241,11 +239,11 @@ fun CampaignOverviewScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(text = "↻", color = MedievalColors.Gold, fontSize = 18.sp)
+                    ElegantIcon(icon = MedievalIcon.ROTATE, size = 18.dp, tint = MedievalColors.Gold)
                     Text(
                         text = "Nueva expedición",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = MedievalSerif,
                             fontStyle = FontStyle.Italic
                         ),
                         color = MedievalColors.Cream
@@ -331,19 +329,33 @@ private fun ChapterTimelineRow(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        if (isCurrent || completed) {
+                            Brush.verticalGradient(listOf(Color(0xFF57431F), Color(0xFF23190D)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFF23352B), Color(0xFF15241C)))
+                        }
+                    )
+                    .border(
+                        width = if (isCurrent) 1.6.dp else 1.dp,
+                        color = if (isCurrent || completed) MedievalColors.Gold else MedievalColors.GoldMuted.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(22.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = when (chapter) {
+                ElegantGlyph(
+                    glyph = when (chapter) {
                         CampaignChapter.CHAPTER_I -> "♛"
                         CampaignChapter.CHAPTER_II -> "♜"
                         CampaignChapter.CHAPTER_III -> "♝"
                         CampaignChapter.CHAPTER_IV -> "⚑"
                     },
-                    fontSize = 26.sp,
-                    color = when {
-                        isCurrent || completed -> MedievalColors.Gold
+                    size = 22.dp,
+                    tint = when {
+                        isCurrent || completed -> MedievalColors.GoldLight
                         else -> MedievalColors.Subtext.copy(alpha = 0.55f)
                     }
                 )
@@ -374,7 +386,7 @@ private fun ChapterTimelineRow(
                     "Capítulo ${chapter.roman}"
                 },
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = MedievalSerif,
                     fontSize = 19.sp
                 ),
                 color = if (isCurrent || completed) MedievalColors.Cream else MedievalColors.Subtext
@@ -386,19 +398,35 @@ private fun ChapterTimelineRow(
                     color = MedievalColors.Subtext
                 )
             }
-            Text(
-                text = when {
-                    completed -> "✓ Completado"
-                    isCurrent -> "En curso"
-                    locked -> "🔒 Bloqueado"
-                    else -> "Pendiente"
-                },
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic
-                ),
-                color = if (isCurrent) MedievalColors.Gold else MedievalColors.Subtext.copy(alpha = 0.8f)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                val statusColor = if (isCurrent) MedievalColors.Gold else MedievalColors.Subtext.copy(alpha = 0.8f)
+                when {
+                    completed -> ElegantIcon(MedievalIcon.CHECK, size = 13.dp, tint = statusColor)
+                    locked -> ElegantIcon(MedievalIcon.LOCK, size = 13.dp, tint = statusColor)
+                    isCurrent -> Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MedievalColors.Gold)
+                    )
+                }
+                Text(
+                    text = when {
+                        completed -> "Completado"
+                        isCurrent -> "En curso"
+                        locked -> "Bloqueado"
+                        else -> "Pendiente"
+                    },
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = MedievalSerif,
+                        fontStyle = FontStyle.Italic
+                    ),
+                    color = statusColor
+                )
+            }
         }
     }
 }
@@ -408,4 +436,22 @@ fun campaignConductLabel(chapter: CampaignChapter): String = when (chapter) {
     CampaignChapter.CHAPTER_II -> "Severin coordina líneas y defensa mutua."
     CampaignChapter.CHAPTER_III -> "Los hijos del reino avanzan protegidos y buscan promocionar."
     CampaignChapter.CHAPTER_IV -> "Oswald prioriza ganancias inmediatas y omite amenazas futuras."
+}
+
+@Composable
+private fun CampaignStat(
+    icon: MedievalIcon,
+    text: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        ElegantIcon(icon = icon, size = 15.dp, tint = MedievalColors.Gold)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = MedievalSerif),
+            color = MedievalColors.Cream
+        )
+    }
 }
